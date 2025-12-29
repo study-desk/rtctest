@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Twogether Multiplayer - GH Pages Ready</title>
+    <style>
+        body { margin: 0; font-family: 'Segoe UI', sans-serif; background: #f0f2f5; color: #333; line-height: 1.6; overflow-x: hidden; }
+        header { background: #2c3e50; color: white; padding: 2rem; text-align: center; }
+        .container { max-width: 800px; margin: 0 auto; padding: 2rem; background: white; box-shadow: 0 4px 10px rgba(0,0,0,0.1); min-height: 150vh; }
+        h1 { margin: 0; }
+        p { margin-bottom: 1.5rem; }
+        .card { border: 1px solid #ddd; border-radius: 8px; padding: 1.5rem; margin-bottom: 2rem; background: #fafafa; transition: transform 0.2s; }
+        .card:hover { transform: translateY(-5px); border-color: #3498db; }
+        .btn { display: inline-block; background: #3498db; color: white; padding: 10px 20px; border-radius: 4px; text-decoration: none; cursor: pointer; }
+        .btn:hover { background: #2980b9; }
+        .instructions { background: #fff3cd; border: 1px solid #ffeeba; color: #856404; padding: 1rem; border-radius: 8px; margin-bottom: 2rem; }
+
+        #twogether-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            pointer-events: none; z-index: 999999; overflow: hidden;
+            background: rgba(255, 255, 255, 0.05); /* Semi-transparent background */
+            border: 4px solid rgba(255, 255, 255, 0.2);
+            box-shadow: inset 0 0 50px rgba(255, 255, 255, 0.1);
+        }
+
+        .tw-cursor {
+            position: absolute; width: 0; height: 0;
+            border-left: 8px solid transparent; border-right: 8px solid transparent;
+            border-bottom: 16px solid; transform: rotate(-45deg);
+            transition: top 0.1s linear, left 0.1s linear;
+            will-change: top, left; pointer-events: none;
+            z-index: 1002;
+        }
+        .tw-char-container {
+            position: absolute; width: 64px; height: 64px;
+            pointer-events: none; z-index: 1001;
+            transition: top 0.1s linear, left 0.1s linear;
+            display: flex; flex-direction: column; align-items: center;
+        }
+        .tw-sprite {
+            width: 48px; height: 48px;
+            background-repeat: no-repeat;
+            image-rendering: pixelated;
+        }
+        .tw-label {
+            background: rgba(0,0,0,0.7); color: #fff; padding: 2px 6px; 
+            border-radius: 4px; font-size: 10px; white-space: nowrap; margin-bottom: 2px;
+        }
+
+        /* SPEECH BUBBLE STYLE */
+        .tw-bubble {
+            background: white; border-radius: 12px; padding: 8px 12px;
+            position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
+            margin-bottom: 5px; min-width: 80px; text-align: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+            font-size: 12px; line-height: 1.4; color: #333;
+            border: 1px solid rgba(0,0,0,0.1);
+            opacity: 0; transition: opacity 0.3s, transform 0.3s;
+            pointer-events: none;
+        }
+        .tw-bubble::after {
+            content: ''; position: absolute; top: 100%; left: 50%; margin-left: -6px;
+            border-width: 6px; border-style: solid; border-color: white transparent transparent transparent;
+        }
+        .tw-bubble.visible { opacity: 1; transform: translateX(-50%) translateY(-5px); }
+        .tw-bubble code { background: #f0f0f0; padding: 2px 4px; border-radius: 3px; font-family: monospace; }
+        .tw-bubble strong { font-weight: 700; color: #2c3e50; }
+        .tw-bubble em { font-style: italic; color: #555; }
+
+        .tw-hud {
+            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+            background: rgba(44, 62, 80, 0.95); padding: 10px 20px;
+            border-radius: 50px; display: flex; gap: 15px; align-items: center;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2); pointer-events: auto;
+            border: 2px solid rgba(255,255,255,0.1); backdrop-filter: blur(5px);
+        }
+        .tw-hud-item {
+            color: white; font-weight: bold; font-size: 14px;
+            display: flex; align-items: center; gap: 8px; cursor: pointer;
+            transition: transform 0.1s;
+        }
+        .tw-hud-item:hover { transform: scale(1.1); color: #3498db; }
+        .tw-xp-bar {
+            width: 100px; height: 8px; background: rgba(0,0,0,0.5); border-radius: 4px; overflow: hidden;
+        }
+        .tw-xp-fill {
+            height: 100%; background: linear-gradient(90deg, #f1c40f, #e67e22); width: 0%; transition: width 0.3s;
+        }
+        #tw-chat-box {
+            position: fixed; bottom: 100px; left: 20px; width: 300px; height: 250px;
+            background: rgba(255, 255, 255, 0.95); border-radius: 12px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2); display: flex; flex-direction: column;
+            pointer-events: auto; transform-origin: bottom left; transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border: 1px solid #eee;
+        }
+        #tw-chat-messages {
+            flex: 1; overflow-y: auto; padding: 10px; font-size: 13px;
+        }
+        .tw-msg { margin-bottom: 6px; word-break: break-word; animation: popIn 0.2s ease-out; }
+        .tw-msg strong { margin-right: 5px; }
+        #tw-chat-input-area {
+            padding: 10px; border-top: 1px solid #eee; display: flex; gap: 5px;
+        }
+        #tw-chat-input {
+            flex: 1; padding: 8px; border: 1px solid #ddd; border-radius: 20px; outline: none; font-size: 13px;
+        }
+        #tw-chat-send {
+            background: #3498db; color: white; border: none; width: 32px; height: 32px;
+            border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center;
+        }
+        
+        #tw-admin-badge {
+            position: fixed; top: 20px; right: 20px; background: #e74c3c; color: white;
+            padding: 8px 15px; border-radius: 20px; font-weight: bold; box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            display: none; z-index: 10000;
+        }
+
+        @keyframes popIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+        .anim-walk { animation: bounce 0.3s infinite; }
+    </style>
+</head>
+<body>
+    <div id="website-content">
+        <header>
+            <h1>Twogether Co-Browsing</h1>
+            <p>GH Pages Multiplayer Experience</p>
+        </header>
+
+        <div class="container">
+            <div class="instructions">
+                <strong>Status:</strong> <span id="conn-status">Initializing...</span>
+                <br><br>
+                <strong>Controls:</strong>
+                <ul>
+                    <li><strong>WASD / Arrows:</strong> Move Character</li>
+                    <li><strong>Double Click Page:</strong> Become Scroll Admin</li>
+                    <li><strong>Space:</strong> Jump/Emote</li>
+                </ul>
+                <div id="admin-status" style="margin-top:10px; font-weight:bold; color:#e67e22;">Waiting for connection...</div>
+            </div>
+
+            <h2>Real-time Interaction</h2>
+            <p>This environment is fully synchronized using PeerJS. Your character movements, chat messages, and cursor positions are broadcast in real-time.</p>
+
+            <div class="card">
+                <h3>Sync Test</h3>
+                <p>Clicking this button plays a sound for everyone.</p>
+                <a class="btn" id="sync-btn">Broadcast Sound</a>
+            </div>
+
+            <div class="card">
+                <h3>Iframe Content Test</h3>
+                <p>Use the scrollbar inside the iframe below. If you are Admin, the scroll position will sync.</p>
+                <iframe id="test-iframe" style="width:100%; height:200px; border:1px solid #ccc;" srcdoc="
+                    <html style='background:#f9f9f9; font-family:sans-serif;'>
+                    <body style='padding:10px;'>
+                        <h4>Internal Iframe</h4>
+                        <p>Scroll me!</p>
+                        <p>Line 1</p><p>Line 2</p><p>Line 3</p><p>Line 4</p><p>Line 5</p>
+                        <p>Line 6</p><p>Line 7</p><p>Line 8</p><p>Line 9</p><p>Line 10</p>
+                        <p>End of Iframe</p>
+                    </body>
+                    </html>
+                "></iframe>
+            </div>
+
+            <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.</p>
+
+            <div class="card">
+                <h3>Infinite Scroll</h3>
+                <p>Scroll down to test view synchronization.</p>
+            </div>
+            
+            <p style="margin-top: 50vh;">(Deep footer content for scroll testing.)</p>
+        </div>
+    </div>
+
+    <div id="tw-admin-badge">ADMIN CONTROL</div>
+
+    <script id="twogether-cdn">
+    (function() {
+        const CONFIG = {
+            PEERJS_CDN: "https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js",
+            UPDATE_RATE: 30,
+            SPRITE_SIZE: 48
+        };
+
+        const SpriteGen = {
+            generate: (color) => {
+                const canvas = document.createElement('canvas');
+                canvas.width = 48 * 4; 
+                canvas.height = 48;
+                const ctx = canvas.getContext('2d');
+                
+                for(let i=0; i<4; i++) {
+                    ctx.fillStyle = color;
+                    ctx.beginPath();
+                    ctx.arc(24 + (i*48), 24, 20, 0, Math.PI * 2); 
+                    ctx.fill();
+                    ctx.fillStyle = '#fff';
+                    ctx.beginPath();
+                    ctx.arc(18 + (i*48), 18, 6, 0, Math.PI * 2);
+                    ctx.arc(30 + (i*48), 18, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#333';
+                    ctx.beginPath();
+                    ctx.arc(18 + (i*48) + (i%2==0?1:-1), 18, 2, 0, Math.PI * 2);
+                    ctx.arc(30 + (i*48) + (i%2==0?1:-1), 18, 2, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    ctx.strokeStyle = '#fff';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(14 + (i*48), 32);
+                    ctx.quadraticCurveTo(24 + (i*48), 38, 34 + (i*48), 32);
+                    ctx.stroke();
+
+                    if(i === 1 || i === 3) {
+                        ctx.fillStyle = color;
+                        ctx.fillRect(10 + (i*48), 38, 8, 10);
+                        ctx.fillRect(30 + (i*48), 38, 8, 10);
+                    }
+                }
+                return canvas.toDataURL();
+            }
+        };
+
+        const SecureLink = {
+            key: 0x42,
+            encode: (text) => {
+                let bytes = [];
+                for (let i = 0; i < text.length; i++) {
+                    bytes.push(text.charCodeAt(i));
+                }
+                const encrypted = bytes.map(b => b ^ SecureLink.key);
+                return btoa(String.fromCharCode(...encrypted))
+                    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+            },
+            decode: (str) => {
+                try {
+                    str = str.replace(/-/g, '+').replace(/_/g, '/');
+                    const bin = atob(str);
+                    const bytes = [];
+                    for (let i = 0; i < bin.length; i++) bytes.push(bin.charCodeAt(i) ^ SecureLink.key);
+                    return String.fromCharCode(...bytes);
+                } catch (e) { return null; }
+            },
+            extractFromUrl: () => {
+                const hash = window.location.hash;
+                if (hash && hash.length > 2) {
+                    const cleanHash = hash.replace(/^#\/?/, '');
+                    return SecureLink.decode(cleanHash);
+                }
+                return null;
+            }
+        };
+
+        const AudioSys = {
+            ctx: null,
+            init: () => {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (AC && !AudioSys.ctx) AudioSys.ctx = new AC();
+            },
+            play: (type) => {
+                if (!AudioSys.ctx) AudioSys.init();
+                if (AudioSys.ctx?.state === 'suspended') AudioSys.ctx.resume();
+                if (!AudioSys.ctx) return;
+
+                const osc = AudioSys.ctx.createOscillator();
+                const gain = AudioSys.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(AudioSys.ctx.destination);
+                const t = AudioSys.ctx.currentTime;
+
+                if (type === 'msg') {
+                    osc.frequency.setValueAtTime(800, t);
+                    osc.frequency.linearRampToValueAtTime(1200, t + 0.1);
+                    gain.gain.setValueAtTime(0.05, t);
+                    gain.gain.linearRampToValueAtTime(0, t + 0.1);
+                    osc.start(); osc.stop(t+0.1);
+                } else if (type === 'join') {
+                    osc.frequency.setValueAtTime(400, t);
+                    osc.frequency.linearRampToValueAtTime(600, t + 0.2);
+                    gain.gain.setValueAtTime(0.1, t);
+                    gain.gain.linearRampToValueAtTime(0, t + 0.3);
+                    osc.start(); osc.stop(t+0.3);
+                } else if (type === 'action') {
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(200, t);
+                    osc.frequency.exponentialRampToValueAtTime(50, t + 0.2);
+                    gain.gain.setValueAtTime(0.05, t);
+                    gain.gain.linearRampToValueAtTime(0, t + 0.2);
+                    osc.start(); osc.stop(t+0.2);
+                }
+            }
+        };
+
+        const Markdown = {
+            parse: (text) => {
+                if (!text) return '';
+                let html = text
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                    .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                    .replace(/`(.*?)`/g, '<code>$1</code>');
+                return html;
+            }
+        };
+
+        const UI = {
+            overlay: null,
+            chatBox: null,
+            elements: {},
+            localSprite: null,
+            remoteSprite: null,
+            
+            init: () => {
+                UI.localSprite = SpriteGen.generate('#3498db');
+                UI.remoteSprite = SpriteGen.generate('#e74c3c');
+
+                UI.overlay = document.getElementById('twogether-overlay');
+                if(!UI.overlay) {
+                    UI.overlay = document.createElement('div');
+                    UI.overlay.id = 'twogether-overlay';
+                    document.body.appendChild(UI.overlay);
+                }
+
+                const hud = document.createElement('div');
+                hud.className = 'tw-hud';
+                hud.innerHTML = `
+                    <div class="tw-hud-item">
+                        <span>⭐</span> <div class="tw-xp-bar"><div class="tw-xp-fill" id="xp-fill"></div></div>
+                    </div>
+                    <div class="tw-hud-item" onclick="Twogether.sendAction('wave')">👋 Wave</div>
+                    <div class="tw-hud-item" onclick="Twogether.toggleChat()">💬 Chat</div>
+                    <div class="tw-hud-item" id="invite-btn" style="background:#27ae60; padding:4px 10px; border-radius:12px;">🔗 Invite</div>
+                `;
+                document.body.appendChild(hud);
+
+                document.getElementById('invite-btn').onclick = () => {
+                    navigator.clipboard.writeText(window.location.href);
+                    const btn = document.getElementById('invite-btn');
+                    btn.innerHTML = "✅ Copied";
+                    setTimeout(() => btn.innerHTML = "🔗 Invite", 2000);
+                };
+
+                UI.chatBox = document.getElementById('tw-chat-box');
+                if(!UI.chatBox) {
+                    UI.chatBox = document.createElement('div');
+                    UI.chatBox.id = 'tw-chat-box';
+                    UI.chatBox.innerHTML = `
+                        <div id="tw-chat-messages"></div>
+                        <div id="tw-chat-input-area">
+                            <input id="tw-chat-input" type="text" placeholder="Type..." autocomplete="off">
+                            <button id="tw-chat-send">➤</button>
+                        </div>
+                    `;
+                    document.body.appendChild(UI.chatBox);
+                }
+
+                const input = document.getElementById('tw-chat-input');
+                const send = document.getElementById('tw-chat-send');
+                
+                const sendMsg = () => {
+                    if(input.value.trim()) {
+                        Twogether.sendChat(input.value.trim());
+                        input.value = '';
+                    }
+                };
+                
+                send.onclick = sendMsg;
+                input.onkeypress = (e) => { if(e.key === 'Enter') sendMsg(); };
+            },
+
+            addMessage: (name, text, isLocal) => {
+                const container = document.getElementById('tw-chat-messages');
+                const div = document.createElement('div');
+                div.className = 'tw-msg';
+                div.style.color = isLocal ? '#2980b9' : '#c0392b';
+                div.innerHTML = `<strong>${name}:</strong> <span style="color:#333">${Markdown.parse(text)}</span>`;
+                container.appendChild(div);
+                container.scrollTop = container.scrollHeight;
+                if(!isLocal) AudioSys.play('msg');
+            },
+
+            showBubble: (id, text) => {
+                const el = UI.elements[id];
+                if(el && el.bubble) {
+                    el.bubble.innerHTML = Markdown.parse(text);
+                    el.bubble.classList.add('visible');
+                    clearTimeout(el.bubbleTimer);
+                    el.bubbleTimer = setTimeout(() => {
+                        el.bubble.classList.remove('visible');
+                    }, 4000);
+                }
+            },
+
+            updateEntity: (id, data, isLocal) => {
+                if (!UI.elements[id]) {
+                    const charDiv = document.createElement('div');
+                    charDiv.className = 'tw-char-container';
+                    const spriteDiv = document.createElement('div');
+                    spriteDiv.className = 'tw-sprite';
+                    spriteDiv.style.backgroundImage = `url(${isLocal ? UI.localSprite : UI.remoteSprite})`;
+                    
+                    const label = document.createElement('div');
+                    label.className = 'tw-label';
+                    label.textContent = isLocal ? 'You' : 'Guest';
+
+                    const bubble = document.createElement('div');
+                    bubble.className = 'tw-bubble';
+                    
+                    charDiv.appendChild(bubble);
+                    charDiv.appendChild(label);
+                    charDiv.appendChild(spriteDiv);
+                    UI.overlay.appendChild(charDiv);
+                    
+                    const cursorDiv = document.createElement('div');
+                    cursorDiv.className = 'tw-cursor';
+                    cursorDiv.style.borderBottomColor = isLocal ? '#3498db' : '#e74c3c';
+                    UI.overlay.appendChild(cursorDiv);
+                    
+                    UI.elements[id] = { char: charDiv, cursor: cursorDiv, sprite: spriteDiv, bubble: bubble, bubbleTimer: null };
+                }
+
+                const els = UI.elements[id];
+                
+                els.cursor.style.left = data.cursorX + 'px';
+                els.cursor.style.top = data.cursorY + 'px';
+                
+                els.char.style.left = (data.charX - 32) + 'px';
+                els.char.style.top = (data.charY - 64) + 'px';
+                
+                if (data.isMoving) {
+                    const frame = Math.floor(Date.now() / 150) % 4;
+                    els.sprite.style.backgroundPosition = `-${frame * 48}px 0`;
+                    els.char.style.transform = `scaleX(${data.facingRight ? 1 : -1})`;
+                } else {
+                    els.sprite.style.backgroundPosition = `0px 0px`;
+                }
+
+                // Scroll Sync
+                if (!isLocal) {
+                    // Only sync if remote is admin
+                    if (data.isAdmin) {
+                        const winDiff = Math.abs(window.scrollY - data.scrollY);
+                        if (winDiff > 20) {
+                            window.scrollTo({ top: data.scrollY, behavior: 'auto' });
+                        }
+                        // Iframe sync
+                        const iframe = document.getElementById('test-iframe');
+                        if (iframe && iframe.contentWindow) {
+                            iframe.contentWindow.scrollTo(0, data.iframeScrollY || 0);
+                        }
+                    }
+                }
+            },
+            
+            updateXP: (val) => {
+                const fill = document.getElementById('xp-fill');
+                if(fill) fill.style.width = (val % 100) + '%';
+            },
+
+            setAdminStatus: (isAdmin) => {
+                const badge = document.getElementById('tw-admin-badge');
+                const status = document.getElementById('admin-status');
+                if(isAdmin) {
+                    badge.style.display = 'block';
+                    status.innerHTML = "You are the Admin. <span style='color:green'>You control scrolling.</span>";
+                    document.body.style.overflow = 'auto';
+                } else {
+                    badge.style.display = 'none';
+                    status.innerHTML = "Guest Mode. <span style='color:red'>Admin controls scrolling.</span> (Double-click to claim)";
+                    // We don't hide overflow completely to allow local viewing, but sync will override
+                }
+            }
+        };
+
+        const Twogether = {
+            peer: null,
+            conn: null,
+            id: null,
+            isAdmin: false,
+            keys: { w:0, a:0, s:0, d:0 },
+            state: {
+                cursorX: 0, cursorY: 0,
+                charX: 100, charY: 100,
+                scrollX: 0, scrollY: 0,
+                iframeScrollY: 0,
+                facingRight: true,
+                isMoving: false,
+                xp: 0,
+                isAdmin: false
+            },
+            
+            init: () => {
+                UI.init();
+                AudioSys.init();
+                
+                const script = document.createElement('script');
+                script.src = CONFIG.PEERJS_CDN;
+                script.onload = () => {
+                    const hostId = SecureLink.extractFromUrl();
+                    Twogether.peer = new Peer(null, { debug: 1 });
+                    
+                    Twogether.peer.on('open', (id) => {
+                        Twogether.id = id;
+                        if (hostId) {
+                            document.getElementById('conn-status').textContent = "Connecting...";
+                            Twogether.isAdmin = false; 
+                            Twogether.connect(hostId);
+                        } else {
+                            document.getElementById('conn-status').textContent = "Host Ready";
+                            Twogether.isAdmin = true; // Host starts as admin
+                            const enc = SecureLink.encode(id);
+                            window.history.replaceState(null, '', window.location.pathname + '#/' + enc);
+                        }
+                        UI.setAdminStatus(Twogether.isAdmin);
+                    });
+
+                    Twogether.peer.on('connection', (c) => {
+                        Twogether.handleConn(c);
+                    });
+                };
+                document.head.appendChild(script);
+
+                // Listeners
+                window.addEventListener('mousemove', e => {
+                    Twogether.state.cursorX = e.pageX;
+                    Twogether.state.cursorY = e.pageY;
+                });
+                
+                window.addEventListener('scroll', () => {
+                    Twogether.state.scrollX = window.scrollX;
+                    Twogether.state.scrollY = window.scrollY;
+                });
+
+                // Double click to claim admin
+                document.addEventListener('dblclick', () => {
+                    Twogether.claimAdmin();
+                });
+
+                // Iframe listeners
+                const iframe = document.getElementById('test-iframe');
+                iframe.onload = () => {
+                    iframe.contentWindow.addEventListener('scroll', () => {
+                        Twogether.state.iframeScrollY = iframe.contentWindow.scrollY;
+                    });
+                    iframe.contentDocument.addEventListener('dblclick', () => {
+                        Twogether.claimAdmin();
+                    });
+                };
+
+                window.addEventListener('keydown', e => {
+                    const k = e.key.toLowerCase();
+                    if('wasd'.includes(k) && document.activeElement !== document.getElementById('tw-chat-input')) Twogether.keys[k] = 1;
+                });
+                
+                window.addEventListener('keyup', e => {
+                    const k = e.key.toLowerCase();
+                    if('wasd'.includes(k)) Twogether.keys[k] = 0;
+                });
+
+                document.getElementById('sync-btn').onclick = () => {
+                    AudioSys.play('action');
+                    if(Twogether.conn) Twogether.conn.send({ type: 'ACTION', kind: 'sound' });
+                };
+
+                Twogether.gameLoop();
+                setInterval(Twogether.broadcast, CONFIG.UPDATE_RATE);
+            },
+
+            connect: (hostId) => {
+                const conn = Twogether.peer.connect(hostId);
+                Twogether.handleConn(conn);
+            },
+
+            handleConn: (conn) => {
+                Twogether.conn = conn;
+                conn.on('open', () => {
+                    document.getElementById('conn-status').textContent = "Connected!";
+                    document.getElementById('conn-status').style.color = 'green';
+                    AudioSys.play('join');
+                    // Sync initial admin state
+                    if(Twogether.isAdmin) Twogether.sendAdminClaim();
+                });
+                conn.on('data', (data) => {
+                    if(data.type === 'STATE') {
+                        UI.updateEntity('remote', data.state, false);
+                    } else if (data.type === 'CHAT') {
+                        UI.addMessage('Guest', data.msg, false);
+                        UI.showBubble('remote', data.msg);
+                    } else if (data.type === 'ACTION') {
+                        AudioSys.play('action');
+                    } else if (data.type === 'ADMIN_CLAIM') {
+                        Twogether.isAdmin = false;
+                        UI.setAdminStatus(false);
+                    }
+                });
+                conn.on('close', () => {
+                    document.getElementById('conn-status').textContent = "Disconnected";
+                    if(UI.elements['remote']) {
+                        UI.elements['remote'].char.remove();
+                        UI.elements['remote'].cursor.remove();
+                        delete UI.elements['remote'];
+                    }
+                });
+            },
+
+            claimAdmin: () => {
+                Twogether.isAdmin = true;
+                UI.setAdminStatus(true);
+                Twogether.sendAdminClaim();
+            },
+
+            sendAdminClaim: () => {
+                if(Twogether.conn && Twogether.conn.open) {
+                    Twogether.conn.send({ type: 'ADMIN_CLAIM' });
+                }
+            },
+
+            gameLoop: () => {
+                const speed = 5;
+                let moved = false;
+                
+                if (Twogether.keys.w) { Twogether.state.charY -= speed; moved = true; }
+                if (Twogether.keys.s) { Twogether.state.charY += speed; moved = true; }
+                if (Twogether.keys.a) { Twogether.state.charX -= speed; Twogether.state.facingRight = false; moved = true; }
+                if (Twogether.keys.d) { Twogether.state.charX += speed; Twogether.state.facingRight = true; moved = true; }
+
+                Twogether.state.isMoving = moved;
+                if(moved) {
+                    Twogether.state.xp += 0.5;
+                    UI.updateXP(Twogether.state.xp);
+                }
+
+                Twogether.state.isAdmin = Twogether.isAdmin; // Sync flag
+
+                UI.updateEntity('local', Twogether.state, true);
+                requestAnimationFrame(Twogether.gameLoop);
+            },
+
+            broadcast: () => {
+                if (Twogether.conn && Twogether.conn.open) {
+                    Twogether.conn.send({ type: 'STATE', state: Twogether.state });
+                }
+            },
+
+            sendChat: (msg) => {
+                UI.addMessage('You', msg, true);
+                UI.showBubble('local', msg);
+                Twogether.state.xp += 10;
+                UI.updateXP(Twogether.state.xp);
+                if (Twogether.conn && Twogether.conn.open) {
+                    Twogether.conn.send({ type: 'CHAT', msg: msg });
+                }
+            },
+
+            sendAction: (kind) => {
+                if(kind === 'wave') {
+                    Twogether.sendChat("*waves*");
+                }
+            },
+
+            toggleChat: () => {
+                const box = document.getElementById('tw-chat-box');
+                const visible = box.style.transform === 'scale(1)';
+                box.style.transform = visible ? 'scale(0)' : 'scale(1)';
+            }
+        };
+
+        window.onload = Twogether.init;
+        window.Twogether = Twogether;
+    })();
+    </script>
+</body>
+</html>
