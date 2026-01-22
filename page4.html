@@ -1,0 +1,161 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tic Tac Toe</title>
+    <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root { --paper: #fdfbf7; --ink: #2c3e50; --accent: #f1c40f; }
+        body { margin: 0; padding: 0; overflow: hidden; background: transparent; font-family: 'Patrick Hand', cursive; color: var(--ink); user-select: none; }
+        .grid-container { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; max-width: 300px; aspect-ratio: 1; margin: 0 auto; }
+        .cell { background: white; border-radius: 12px; border: 2px solid #eee; display: flex; align-items: center; justify-content: center; font-size: 3rem; cursor: pointer; transition: all 0.2s; box-shadow: inset 0 2px 5px rgba(0,0,0,0.05); }
+        .cell:hover { background: #f9f9f9; transform: scale(1.02); }
+        .cell.winner { background: #d4edda; border-color: #28a745; color: #155724; }
+        .btn-magic { background: white; border: none; padding: 8px 16px; border-radius: 20px; font-family: 'Patrick Hand'; font-weight: bold; font-size: 1rem; color: #555; box-shadow: 0 2px 5px rgba(0,0,0,0.1); cursor: pointer; transition: all 0.2s; }
+        .btn-magic:active { transform: scale(0.95); }
+        .marker-x { color: #e74c3c; }
+        .marker-o { color: #3498db; }
+        .avatar-badge { width: 30px; height: 30px; border-radius: 50%; background: white; border: 1px solid #ddd; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1); font-size: 1.2rem; }
+        .turn-indicator { border: 2px solid var(--accent); transform: scale(1.1); }
+    </style>
+</head>
+<body>
+<div id="game" class="h-screen w-screen flex flex-col p-4">
+
+    <!-- Header -->
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-2xl font-bold text-blue-900">Tic-Tac-Toe</h1>
+        <div class="flex gap-2 items-center">
+            <div v-for="(u, i) in players" :key="u.id" class="avatar-badge" :class="{'turn-indicator': isTurn(i)}" :title="u.name">
+                {{ u.avatar }}
+                <span class="absolute -bottom-2 text-[10px] font-bold bg-white px-1 rounded border border-gray-200">{{ i === 0 ? 'X' : 'O' }}</span>
+            </div>
+            <button v-if="players.length < 2" @click="invite" class="btn-magic ml-2" title="Invite Player">🔔</button>
+        </div>
+    </div>
+
+    <!-- Waiting State -->
+    <div v-if="players.length < 2" class="flex-1 flex flex-col items-center justify-center text-center opacity-60">
+        <div class="text-6xl mb-4">🎲</div>
+        <p class="text-xl">Waiting for opponent...</p>
+    </div>
+
+    <!-- Game Board -->
+    <div v-else class="flex-1 flex flex-col justify-center">
+        <div v-if="winner" class="text-center mb-4 text-2xl font-bold animate-bounce">
+            {{ winner === 'Draw' ? 'Draw!' : 'Winner!' }} 🎉
+            <button @click="resetGame" class="block mx-auto mt-2 text-sm btn-magic">Play Again</button>
+        </div>
+        <div v-else class="text-center mb-4 text-gray-500">
+            {{ isMyTurn ? "Your Turn!" : "Waiting..." }}
+        </div>
+
+        <div class="grid-container">
+            <div v-for="(cell, i) in board" :key="i" class="cell" :class="{'winner': winningLine.includes(i)}" @click="move(i)">
+                <span :class="cell === 'X' ? 'marker-x' : 'marker-o'">{{ cell }}</span>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    const { createApp, ref, computed, onMounted } = Vue;
+    createApp({
+        setup() {
+            const myUser = ref(null);
+            const allUsers = ref([]);
+            const locationKey = 'PAGE_4';
+            
+            const board = ref(Array(9).fill(null));
+            const turnIndex = ref(0); // 0 or 1
+            const winningLine = ref([]);
+            const winner = ref(null);
+
+            const players = computed(() => {
+                return allUsers.value.filter(u => u.loc === locationKey).sort((a,b) => a.id.localeCompare(b.id)); // Consistent order
+            });
+
+            const isTurn = (idx) => players.value.length === 2 && turnIndex.value === idx && !winner.value;
+            
+            const isMyTurn = computed(() => {
+                if (players.value.length < 2 || winner.value) return false;
+                const myIdx = players.value.findIndex(p => p.id === myUser.value.id);
+                return myIdx === turnIndex.value;
+            });
+
+            const invite = () => {
+                window.parent.postMessage({ type: 'INVITE_REQ', page: 4, pageName: 'Tic-Tac-Toe' }, '*');
+            };
+
+            const move = (i) => {
+                if (!isMyTurn.value || board.value[i]) return;
+                const symbol = turnIndex.value === 0 ? 'X' : 'O';
+                broadcast({ type: 'GAME_MOVE', index: i, symbol, nextTurn: turnIndex.value === 0 ? 1 : 0 });
+            };
+
+            const resetGame = () => {
+                broadcast({ type: 'GAME_RESET' });
+            };
+
+            const broadcast = (payload) => {
+                window.parent.postMessage({ type: 'GAME_MSG', game: 'TTT', payload }, '*');
+            };
+
+            const checkWin = (b) => {
+                const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+                for (let line of lines) {
+                    if (b[line[0]] && b[line[0]] === b[line[1]] && b[line[0]] === b[line[2]]) {
+                        return { winner: b[line[0]], line };
+                    }
+                }
+                if (b.every(c => c)) return { winner: 'Draw', line: [] };
+                return null;
+            };
+
+            // Message Handling
+            window.addEventListener('message', (event) => {
+                const data = event.data;
+                if (data.type === 'INIT') {
+                    myUser.value = data.user;
+                    allUsers.value = data.users;
+                } else if (data.type === 'UPDATE_USERS') {
+                    allUsers.value = data.users;
+                } else if (data.type === 'GAME_MSG' && data.game === 'TTT') {
+                    handleGameMsg(data.payload);
+                }
+            });
+
+            const handleGameMsg = (data) => {
+                if (data.type === 'GAME_MOVE') {
+                    board.value[data.index] = data.symbol;
+                    turnIndex.value = data.nextTurn;
+                    const result = checkWin(board.value);
+                    if (result) {
+                        winner.value = result.winner;
+                        winningLine.value = result.line;
+                    }
+                } else if (data.type === 'GAME_RESET') {
+                    board.value = Array(9).fill(null);
+                    winner.value = null;
+                    winningLine.value = [];
+                    turnIndex.value = 0;
+                }
+            };
+
+            onMounted(() => {
+                window.parent.postMessage({ type: 'IFRAME_READY', page: 4 }, '*');
+            });
+
+            return {
+                players, invite, board, move, isMyTurn, isTurn, winner, winningLine, resetGame
+            };
+        }
+    }).mount('#game');
+</script>
+</body>
+</html>
