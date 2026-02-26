@@ -1,0 +1,1571 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DoMate Sprite Editor</title>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+    <style>
+        body,
+        html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Nunito', sans-serif;
+            background: #fdfbf7;
+            color: #2c3e50;
+        }
+
+        .domate-editor {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .de-top-bar {
+            height: 60px;
+            background: #ffffff;
+            display: flex;
+            align-items: center;
+            padding: 0 10px;
+            gap: 10px;
+            overflow-x: auto;
+            white-space: nowrap;
+            flex-shrink: 0;
+            border-bottom: 2px dashed #bdc3c7;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.03);
+            z-index: 10;
+        }
+
+        .de-top-bar::-webkit-scrollbar {
+            display: none;
+        }
+
+        .de-anim-tab {
+            padding: 8px 16px;
+            background: #f1f2f6;
+            border: 2px solid #dfe4ea;
+            border-radius: 12px;
+            font-size: 13px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+            transition: 0.2s;
+            color: #576574;
+            font-weight: bold;
+        }
+
+        .de-anim-tab:hover {
+            transform: translateY(-2px);
+            background: #fff;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.05);
+        }
+
+        .de-anim-tab.active {
+            background: #ffeaa7;
+            border-color: #fdcb6e;
+            color: #2d3436;
+            box-shadow: 0 4px 10px rgba(253, 203, 110, 0.3);
+            transform: rotate(-1deg);
+        }
+
+        .de-anim-btn {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: white;
+            border: 1px solid #ddd;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            color: #ff7675;
+        }
+
+        .de-viewport {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            background: #fdfbf7;
+            touch-action: none;
+            background-image: linear-gradient(#e5e5f7 2px, transparent 2px), linear-gradient(90deg, #e5e5f7 2px, transparent 2px);
+            background-size: 40px 40px;
+        }
+
+        .de-fabs-container {
+            position: absolute;
+            right: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            z-index: 50;
+        }
+
+        .de-fab {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 2px solid #dfe4ea;
+            color: #2c3e50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .de-fab svg {
+            width: 20px;
+            height: 20px;
+            fill: currentColor;
+        }
+
+        .de-fab:hover {
+            transform: scale(1.1) rotate(5deg);
+            border-color: #74b9ff;
+            color: #0984e3;
+        }
+
+        .de-fab:active {
+            transform: scale(0.95);
+        }
+
+        .de-fab.active {
+            background: #74b9ff;
+            color: white;
+            border-color: #0984e3;
+            transform: scale(1.1);
+            box-shadow: 0 0 20px rgba(116, 185, 255, 0.4);
+        }
+
+        .de-content {
+            transform-origin: 0 0;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        .de-content img {
+            display: block;
+            image-rendering: pixelated;
+            pointer-events: none;
+            max-width: none;
+            max-height: none;
+            width: auto;
+            height: auto;
+            border: 1px solid rgba(0, 0, 0, 0.05);
+            box-shadow: 2px 2px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .de-selection-box {
+            position: absolute;
+            box-sizing: border-box;
+            border: 2px dashed #0984e3;
+            background: rgba(116, 185, 255, 0.2);
+            pointer-events: auto;
+            display: none;
+            z-index: 20;
+            cursor: grab;
+            will-change: left, top, width, height;
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+        }
+
+        .de-selection-box:active {
+            cursor: grabbing;
+        }
+
+        .de-snap-guide {
+            position: absolute;
+            background: #fdcb6e;
+            pointer-events: none;
+            z-index: 15;
+            display: none;
+        }
+
+        .de-handle {
+            position: absolute;
+            width: 14px;
+            height: 14px;
+            background: white;
+            border: 2px solid #0984e3;
+            border-radius: 50%;
+            pointer-events: auto;
+        }
+
+        .de-handle.br {
+            bottom: -7px;
+            right: -7px;
+            cursor: se-resize;
+        }
+
+        .de-rect-ctrl {
+            position: absolute;
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            cursor: pointer;
+            top: -17px;
+            pointer-events: auto;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+            border: 2px solid white;
+            z-index: 100;
+        }
+
+        .de-rect-del {
+            background: #ff7675;
+            right: -17px;
+        }
+
+        .de-persistent-box {
+            position: absolute;
+            border: 1px solid rgba(44, 62, 80, 0.3);
+            background: rgba(255, 255, 255, 0.5);
+            pointer-events: auto;
+            z-index: 10;
+            border-radius: 4px;
+        }
+
+        .de-persistent-label {
+            position: absolute;
+            bottom: 100%;
+            left: 0;
+            font-size: 10px;
+            background: #ffeaa7;
+            border: 1px solid #fdcb6e;
+            color: #2d3436;
+            padding: 2px 4px;
+            border-radius: 4px;
+            pointer-events: none;
+            font-weight: bold;
+            white-space: nowrap;
+            margin-bottom: 2px;
+        }
+
+        .de-tooltip {
+            position: absolute;
+            background: #ff7675;
+            color: white;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            z-index: 100;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+            transform: translate(-50%, -120%);
+            display: none;
+            white-space: nowrap;
+            font-weight: bold;
+            border: 2px solid white;
+        }
+
+        .de-tooltip::after {
+            content: '';
+            position: absolute;
+            bottom: -6px;
+            left: 50%;
+            transform: translateX(-50%);
+            border-left: 6px solid transparent;
+            border-right: 6px solid transparent;
+            border-top: 6px solid #ff7675;
+        }
+
+        .de-controls {
+            height: auto;
+            min-height: 140px;
+            background: #ffffff;
+            border-top: 2px dashed #bdc3c7;
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            padding-bottom: env(safe-area-inset-bottom);
+            box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.05);
+            z-index: 20;
+        }
+
+        .de-timeline {
+            height: 65px;
+            display: flex;
+            align-items: center;
+            padding: 0 10px;
+            gap: 8px;
+            overflow-x: auto;
+            background: repeating-linear-gradient(45deg, #f8f9fa, #f8f9fa 10px, #ffffff 10px, #ffffff 20px);
+            border-bottom: 2px solid #dfe4ea;
+            scrollbar-width: none;
+        }
+
+        .de-frame {
+            min-width: 45px;
+            height: 45px;
+            background: white;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            border: 2px dashed #bdc3c7;
+            font-size: 10px;
+            color: #2d3436;
+            flex-shrink: 0;
+            transition: 0.2s;
+            cursor: pointer;
+        }
+
+        .de-frame:hover {
+            border-color: #74b9ff;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(116, 185, 255, 0.3);
+        }
+
+        .de-frame span {
+            position: absolute;
+            top: -5px;
+            left: -5px;
+            font-weight: 900;
+            background: #ffeaa7;
+            color: #d35400;
+            padding: 1px 5px;
+            border-radius: 6px;
+            border: 1px solid #fdcb6e;
+            font-size: 9px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            pointer-events: none;
+        }
+
+        .de-frame-del {
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            width: 18px;
+            height: 18px;
+            background: #ff7675;
+            border: 1px solid white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 10px;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+            transition: 0.2s;
+        }
+
+        .de-frame-del:hover {
+            transform: scale(1.15);
+            background: #d63031;
+        }
+
+        .de-toolbar {
+            height: 75px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 0 15px;
+            overflow-x: auto;
+            white-space: nowrap;
+            background: #fdfbf7;
+        }
+
+        .de-preview-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(44, 62, 80, 0.9);
+            z-index: 1000;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(5px);
+        }
+
+        .de-preview-container {
+            background: white;
+            padding: 20px;
+            border-radius: 16px;
+            border: 4px dashed #74b9ff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+            position: relative;
+        }
+
+        .de-preview-box {
+            width: 128px;
+            height: 128px;
+            background-repeat: no-repeat;
+            image-rendering: pixelated;
+            transform: scale(1.5);
+            margin: 40px;
+        }
+
+        .de-preview-info {
+            font-size: 18px;
+            font-weight: 900;
+            color: #2d3436;
+            margin-top: 10px;
+            background: #ffeaa7;
+            padding: 4px 12px;
+            border-radius: 12px;
+            border: 2px solid #fdcb6e;
+        }
+
+        .de-preview-close {
+            position: absolute;
+            top: -15px;
+            right: -15px;
+            width: 36px;
+            height: 36px;
+            background: #ff7675;
+            border: 3px solid white;
+            border-radius: 50%;
+            color: white;
+            font-size: 18px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        .de-toolbar::-webkit-scrollbar {
+            display: none;
+        }
+
+        .de-btn {
+            padding: 10px 20px;
+            border-radius: 12px;
+            background: #f1f2f6;
+            border: 2px solid #dfe4ea;
+            color: #2c3e50;
+            font-weight: 800;
+            font-size: 13px;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .de-btn:hover {
+            background: #dfe4ea;
+            transform: translateY(-2px);
+        }
+
+        .de-btn:active {
+            transform: scale(0.95);
+        }
+
+        .de-btn.primary {
+            background: #74b9ff;
+            color: white;
+            border-color: #0984e3;
+        }
+
+        .de-btn.primary:hover {
+            background: #0984e3;
+        }
+
+        .de-btn.success {
+            background: #55efc4;
+            color: #2d3436;
+            border-color: #00b894;
+        }
+
+        .de-btn.success:hover {
+            background: #00b894;
+            color: white;
+        }
+
+        .de-btn.warning {
+            background: #ffeaa7;
+            color: #2d3436;
+            border-color: #fdcb6e;
+        }
+
+        .de-btn.warning:hover {
+            background: #fdcb6e;
+        }
+
+        .de-input-group {
+            display: flex;
+            gap: 5px;
+            flex-shrink: 0;
+        }
+
+        .de-input {
+            background: white;
+            border: 2px solid #dfe4ea;
+            color: #2d3436;
+            padding: 10px 15px;
+            border-radius: 12px;
+            width: 160px;
+            font-family: inherit;
+            font-weight: bold;
+        }
+
+        .de-input:focus {
+            border-color: #74b9ff;
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(116, 185, 255, 0.2);
+        }
+
+        .de-source-image {
+            position: absolute;
+            cursor: pointer;
+            box-sizing: border-box;
+            border-radius: 4px;
+        }
+
+        .de-source-image.selected {
+            outline: 3px dashed #fdcb6e;
+            z-index: 5;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        .de-source-handle {
+            position: absolute;
+            width: 24px;
+            height: 24px;
+            background: #fdcb6e;
+            border: 2px solid white;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+            border-radius: 50%;
+            bottom: -12px;
+            right: -12px;
+            cursor: se-resize;
+            display: none;
+            z-index: 10;
+        }
+
+        .de-source-image.selected .de-source-handle {
+            display: block;
+        }
+
+        .de-image-toolbar {
+            position: absolute;
+            top: -45px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: none;
+            gap: 8px;
+            background: white;
+            padding: 6px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+            border: 2px solid #dfe4ea;
+            z-index: 20;
+            pointer-events: auto;
+        }
+
+        .de-source-image.selected .de-image-toolbar {
+            display: flex;
+        }
+
+        .de-img-btn {
+            background: #f1f2f6;
+            border: none;
+            color: #2d3436;
+            border-radius: 8px;
+            padding: 6px 10px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .de-img-btn:hover {
+            background: #74b9ff;
+            color: white;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="domate-editor active">
+        <input type="file" id="de-import-input" style="display:none" accept=".json">
+        <div class="de-top-bar" id="de-anim-list"></div>
+
+        <div class="de-viewport" id="de-viewport">
+            <div class="de-fabs-container" onmousedown="event.stopPropagation()" ontouchstart="event.stopPropagation()">
+                <div class="de-fab active" id="de-fab-select" onclick="setEditorMode('select')" title="Selection Mode">
+                    <svg viewBox="0 0 24 24">
+                        <path d="M3 3h18v18H3V3zm2 2v14h14V5H5zm4 4h6v6H9V9z" />
+                    </svg>
+                </div>
+                <div class="de-fab" id="de-fab-pan" onclick="setEditorMode('pan')" title="Pan Mode">
+                    <svg viewBox="0 0 24 24">
+                        <path
+                            d="M21 10.5V9a1.5 1.5 0 00-3 0v.5a1.5 1.5 0 00-2-1.06V5.5a1.5 1.5 0 00-3 0v.5a1.5 1.5 0 00-2-1.06v-1.44a1.5 1.5 0 00-3 0v8.66l-2.61-1.3A1.5 1.5 0 002 12.87l4.3 6.44A2 2 0 007.97 20h8.53a2 2 0 001.96-1.6l1.45-7.25c.1-.47-.16-.92-.61-1.04-.37-.1-.76.08-.9.44z" />
+                    </svg>
+                </div>
+                <div class="de-fab" id="de-fab-image" onclick="setEditorMode('image')" title="Image Mode">
+                    <svg viewBox="0 0 24 24">
+                        <path
+                            d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" />
+                    </svg>
+                </div>
+            </div>
+            <div class="de-content" id="de-content">
+                <div id="de-images-container"></div>
+                <div id="de-selection" class="de-selection-box">
+                    <div class="de-handle br"></div>
+                    <div class="de-rect-ctrl de-rect-del" title="Delete">×</div>
+                </div>
+                <div id="de-snap-x" class="de-snap-guide" style="width: 1px; height: 100vh; top: 0;"></div>
+                <div id="de-snap-y" class="de-snap-guide" style="height: 1px; width: 100vw; left: 0;"></div>
+                <div id="de-overlays"></div>
+            </div>
+            <div class="de-tooltip" id="de-tooltip">You are varying sprite sizes. This is not practical.</div>
+        </div>
+
+        <div class="de-controls">
+            <div class="de-timeline" id="de-timeline"></div>
+            <div class="de-toolbar">
+                <button class="de-btn" onclick="togglePreview()"
+                    style="background: #a29bfe; color: white; border-color: #6c5ce7;">▶️ Preview</button>
+                <div class="de-input-group">
+                    <input class="de-input" id="de-url" placeholder="Image URL (e.g., https://...)">
+                    <button class="de-btn" id="de-load">Add Image</button>
+                </div>
+                <button class="de-btn warning" id="de-import-btn">📂 Import</button>
+                <button class="de-btn warning" id="de-export-btn">💾 Export</button>
+                <button class="de-btn primary" id="de-apply">✅ Apply to Game</button>
+                <button class="de-btn success" id="de-apply-page">📄 Apply (Page Only)</button>
+                <button class="de-btn" id="de-clear-anim"
+                    style="background:#ff7675; color: white; border-color: #d63031;">🗑️ Clear Anim</button>
+            </div>
+        </div>
+
+        <div class="de-preview-overlay" id="de-preview-overlay">
+            <div class="de-preview-container">
+                <div class="de-preview-close" onclick="togglePreview()">×</div>
+                <div class="de-preview-box" id="de-preview-box"></div>
+                <div class="de-preview-info" id="de-preview-info">Frame 1 / 1</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        window.domateAPI = {
+            applySkin: (skinData, options = {}) => {
+                const payload = btoa(encodeURIComponent(JSON.stringify(skinData)));
+                window.parent.postMessage({
+                    type: "APPLY_DOMATE_SKIN",
+                    payload: payload,
+                    options: options
+                }, "*");
+            }
+        };
+
+        const state = {
+            currentAnim: "idle",
+            anims: {
+                idle: [], walk: [], attack: [], kiss: [], dance: []
+            },
+            images: [],
+            activeImageId: null,
+            scale: 1,
+            tx: 0,
+            ty: 0,
+            selection: {
+                active: false, x: 0, y: 0, w: 0, h: 0,
+                startX: 0, startY: 0, targetIdx: -1, action: null
+            },
+            defaultSize: null,
+            deletedIndices: [],
+            mode: "select",
+            lastDist: 0,
+            lastTx: 0,
+            lastTy: 0,
+            dragImg: null
+        };
+
+        const vp = document.getElementById("de-viewport");
+        const content = document.getElementById("de-content");
+        const imgContainer = document.getElementById("de-images-container");
+        const selection = document.getElementById("de-selection");
+        const tooltip = document.getElementById("de-tooltip");
+        const handleBr = selection.querySelector(".de-handle.br");
+        const btnDel = selection.querySelector(".de-rect-del");
+
+        const stored = localStorage.getItem("domate_saved_skin");
+        if (stored) {
+            try {
+                const data = JSON.parse(decodeURIComponent(atob(stored)));
+                state.anims = data.anims || { idle: [], walk: [], attack: [], kiss: [], dance: [] };
+                state.images = data.images || [];
+                if (state.anims['idle'] && state.anims['idle'][0]) {
+                    state.defaultSize = { w: state.anims['idle'][0].w, h: state.anims['idle'][0].h };
+                }
+            } catch (e) { console.error("Restore failed", e); }
+        } else {
+            addImage("https://kidscancode.org/godot_recipes/3.x/img/adventurer_sprite_sheet_v1.1.png", true);
+            state.anims = {
+                idle: [{ x: 0, y: 0, globX: 0, globY: 0, w: 64, h: 64, img: "https://kidscancode.org/godot_recipes/3.x/img/adventurer_sprite_sheet_v1.1.png", bgW: null, bgH: null }, { x: 64, y: 0, globX: 64, globY: 0, w: 64, h: 64, img: "https://kidscancode.org/godot_recipes/3.x/img/adventurer_sprite_sheet_v1.1.png", bgW: null, bgH: null }],
+                walk: [{ x: 128, y: 0, globX: 128, globY: 0, w: 64, h: 64, img: "https://kidscancode.org/godot_recipes/3.x/img/adventurer_sprite_sheet_v1.1.png", bgW: null, bgH: null }, { x: 192, y: 0, globX: 192, globY: 0, w: 64, h: 64, img: "https://kidscancode.org/godot_recipes/3.x/img/adventurer_sprite_sheet_v1.1.png", bgW: null, bgH: null }],
+                attack: [{ x: 320, y: 0, globX: 320, globY: 0, w: 64, h: 64, img: "https://kidscancode.org/godot_recipes/3.x/img/adventurer_sprite_sheet_v1.1.png", bgW: null, bgH: null }, { x: 384, y: 0, globX: 384, globY: 0, w: 64, h: 64, img: "https://kidscancode.org/godot_recipes/3.x/img/adventurer_sprite_sheet_v1.1.png", bgW: null, bgH: null }],
+                kiss: [{ x: 448, y: 0, globX: 448, globY: 0, w: 64, h: 64, img: "https://kidscancode.org/godot_recipes/3.x/img/adventurer_sprite_sheet_v1.1.png", bgW: null, bgH: null }],
+                dance: [{ x: 448, y: 0, globX: 448, globY: 0, w: 64, h: 64, img: "https://kidscancode.org/godot_recipes/3.x/img/adventurer_sprite_sheet_v1.1.png", bgW: null, bgH: null }, { x: 512, y: 0, globX: 512, globY: 0, w: 64, h: 64, img: "https://kidscancode.org/godot_recipes/3.x/img/adventurer_sprite_sheet_v1.1.png", bgW: null, bgH: null }]
+            };
+            state.defaultSize = { w: 64, h: 64 };
+        }
+
+        function renderImages() {
+            imgContainer.innerHTML = "";
+            state.images.forEach(imgObj => {
+                const wrapper = document.createElement("div");
+                wrapper.className = "de-source-image" + (state.activeImageId === imgObj.id ? " selected" : "");
+                wrapper.style.left = imgObj.x + "px";
+                wrapper.style.top = imgObj.y + "px";
+                wrapper.style.width = imgObj.w + "px";
+                wrapper.style.height = imgObj.h + "px";
+                wrapper.style.backgroundImage = `url(${imgObj.url})`;
+                wrapper.style.backgroundSize = "100% 100%";
+                wrapper.dataset.id = imgObj.id;
+
+                const handle = document.createElement("div");
+                handle.className = "de-source-handle";
+                wrapper.appendChild(handle);
+
+                const toolbar = document.createElement("div");
+                toolbar.className = "de-image-toolbar";
+
+                const btnUp = document.createElement("button");
+                btnUp.className = "de-img-btn"; btnUp.innerText = "🔼";
+                btnUp.onclick = (e) => {
+                    e.stopPropagation(); e.preventDefault();
+                    const idx = state.images.findIndex(i => i.id === imgObj.id);
+                    if (idx < state.images.length - 1) {
+                        const temp = state.images[idx + 1];
+                        state.images[idx + 1] = state.images[idx];
+                        state.images[idx] = temp;
+                        renderImages();
+                    }
+                };
+
+                const btnDown = document.createElement("button");
+                btnDown.className = "de-img-btn"; btnDown.innerText = "🔽";
+                btnDown.onclick = (e) => {
+                    e.stopPropagation(); e.preventDefault();
+                    const idx = state.images.findIndex(i => i.id === imgObj.id);
+                    if (idx > 0) {
+                        const temp = state.images[idx - 1];
+                        state.images[idx - 1] = state.images[idx];
+                        state.images[idx] = temp;
+                        renderImages();
+                    }
+                };
+
+                const btnReplace = document.createElement("button");
+                btnReplace.className = "de-img-btn"; btnReplace.innerText = "🔄";
+                btnReplace.onclick = (e) => {
+                    e.stopPropagation(); e.preventDefault();
+                    const newUrl = prompt("Enter new image URL:");
+                    if (newUrl) { imgObj.url = newUrl; renderImages(); }
+                };
+
+                const btnDelete = document.createElement("button");
+                btnDelete.className = "de-img-btn";
+                btnDelete.style.background = "#ff7675";
+                btnDelete.innerText = "🗑️";
+                btnDelete.onclick = (e) => {
+                    e.stopPropagation(); e.preventDefault();
+                    if (confirm("Delete this image?")) {
+                        state.images = state.images.filter(i => i.id !== imgObj.id);
+                        state.activeImageId = null;
+                        renderImages();
+                    }
+                };
+
+                toolbar.appendChild(btnDown);
+                toolbar.appendChild(btnUp);
+                toolbar.appendChild(btnReplace);
+                toolbar.appendChild(btnDelete);
+                wrapper.appendChild(toolbar);
+
+                const handleInteract = (e) => {
+                    if (state.mode !== "image") return;
+                    if (!e.target.closest('.de-image-toolbar')) {
+                        // Optimistically update classes WITHOUT breaking DOM to preserve the touch-event bindings
+                        if (state.activeImageId !== imgObj.id) {
+                            state.activeImageId = imgObj.id;
+                            document.querySelectorAll('.de-source-image').forEach(el => el.classList.remove('selected'));
+                            wrapper.classList.add('selected');
+                        }
+
+                        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+                        const rect = vp.getBoundingClientRect();
+                        const lx = clientX - rect.left;
+                        const ly = clientY - rect.top;
+                        const ix = (lx - state.tx) / state.scale;
+                        const iy = (ly - state.ty) / state.scale;
+
+                        if (e.target.classList.contains("de-source-handle") || e.target === handle) {
+                            e.stopPropagation();
+                            state.dragImg = { type: "resize", id: imgObj.id, startX: ix, startY: iy, startW: imgObj.w, startH: imgObj.h };
+                        } else {
+                            e.stopPropagation();
+                            if (e.cancelable) e.preventDefault();
+                            state.dragImg = { type: "move", id: imgObj.id, startX: ix, startY: iy, origX: imgObj.x, origY: imgObj.y };
+                        }
+                    }
+                };
+                wrapper.onmousedown = handleInteract;
+                wrapper.ontouchstart = handleInteract;
+                imgContainer.appendChild(wrapper);
+            });
+        }
+        function addImage(url, skipRender = false) {
+            const tempImg = new Image();
+            tempImg.crossOrigin = "anonymous";
+            tempImg.onload = () => {
+                state.images.push({
+                    id: Date.now() + Math.random(),
+                    url: url,
+                    x: 0, y: 0,
+                    w: tempImg.width, h: tempImg.height
+                });
+                if (!skipRender) renderImages();
+            };
+            tempImg.src = url;
+        }
+
+        renderImages();
+        updateEditorTransform();
+        renderAnimList();
+        renderTimeline();
+        renderOverlays();
+
+        setInterval(() => {
+            const saveData = { images: state.images, anims: state.anims };
+            localStorage.setItem("domate_saved_skin", btoa(encodeURIComponent(JSON.stringify(saveData))));
+        }, 1000);
+
+        window.setEditorMode = function (mode) {
+            state.mode = mode;
+            document.querySelectorAll(".de-fab").forEach((el) => el.classList.remove("active"));
+            if (mode === "select") document.getElementById("de-fab-select").classList.add("active");
+            if (mode === "pan") document.getElementById("de-fab-pan").classList.add("active");
+            if (mode === "image") document.getElementById("de-fab-image").classList.add("active");
+
+            if (mode !== "select") {
+                state.selection.active = false;
+                state.selection.targetIdx = -1;
+                selection.style.display = "none";
+                updateSelectionBoxColors();
+            }
+            if (mode !== "image") {
+                state.activeImageId = null;
+                renderImages();
+            }
+        };
+
+        const handleViewportDel = (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+            if (state.selection.targetIdx > -1) {
+                if (confirm("Delete this frame?")) {
+                    state.deletedIndices.push(state.selection.targetIdx);
+                    state.anims[state.currentAnim].splice(state.selection.targetIdx, 1);
+                    state.selection.active = false;
+                    selection.style.display = "none";
+                    renderTimeline();
+                    renderOverlays();
+                }
+            }
+        };
+        btnDel.onclick = handleViewportDel;
+        btnDel.ontouchstart = handleViewportDel;
+        btnDel.onpointerdown = handleViewportDel;
+
+        document.getElementById("de-clear-anim").onclick = () => {
+            if (confirm(`Clear all frames in "${state.currentAnim}"?`)) {
+                state.anims[state.currentAnim] = [];
+                state.selection.active = false;
+                selection.style.display = "none";
+                renderTimeline();
+                renderOverlays();
+            }
+        };
+
+        tooltip.onclick = () => {
+            if (state.defaultSize) {
+                state.selection.w = state.defaultSize.w;
+                state.selection.h = state.defaultSize.h;
+                selection.style.width = state.selection.w + "px";
+                selection.style.height = state.selection.h + "px";
+                tooltip.style.display = "none";
+            }
+        };
+
+        document.getElementById("de-load").onclick = () => {
+            const url = document.getElementById("de-url").value;
+            if (url) {
+                addImage(url);
+                document.getElementById("de-url").value = "";
+            }
+        };
+
+        const syncLinkedFrames = (w, h) => {
+            Object.keys(state.anims).forEach((animKey) => {
+                state.anims[animKey].forEach((frame, idx) => {
+                    if ((animKey === "idle" && idx === 0) || frame.unpaired) return;
+                    frame.w = w; frame.h = h;
+                });
+            });
+            renderOverlays();
+        };
+
+        const updateSelectionBoxColors = () => {
+            if (state.selection.targetIdx > -1) {
+                selection.style.outlineColor = "#00cec9";
+                selection.style.backgroundColor = "rgba(0, 206, 201, 0.2)";
+                btnDel.style.display = "flex";
+            } else {
+                selection.style.outlineColor = "#f1c40f";
+                selection.style.backgroundColor = "rgba(241, 196, 15, 0.2)";
+                btnDel.style.display = "none";
+            }
+        };
+
+        const updateSelectionBox = () => {
+            selection.style.left = state.selection.x + "px";
+            selection.style.top = state.selection.y + "px";
+            selection.style.width = state.selection.w + "px";
+            selection.style.height = state.selection.h + "px";
+            updateSelectionBoxColors();
+            updateEditorTransform();
+        };
+
+        const handleStart = (x, y, target) => {
+            if (target.closest('.de-fabs-container') || target.closest('.de-toolbar') || target.closest('.de-image-toolbar')) return;
+
+            const rect = vp.getBoundingClientRect();
+            const lx = x - rect.left;
+            const ly = y - rect.top;
+            const ix = (lx - state.tx) / state.scale;
+            const iy = (ly - state.ty) / state.scale;
+
+            if (state.mode === "select") {
+                if (target === handleBr) {
+                    state.selection.active = true;
+                    state.selection.action = "resize";
+                    state.selection.startX = ix;
+                    state.selection.startY = iy;
+                    state.selection.startW = state.selection.w;
+                    state.selection.startH = state.selection.h;
+                    return;
+                }
+                if (target === selection) {
+                    state.selection.active = true;
+                    state.selection.action = "move";
+                    state.selection.startX = ix;
+                    state.selection.startY = iy;
+                    state.selection.origX = state.selection.x;
+                    state.selection.origY = state.selection.y;
+                    return;
+                }
+
+                const hit = findRectAt(ix, iy);
+                if (hit) {
+                    state.selection.active = true;
+                    state.selection.targetIdx = hit.idx;
+                    state.selection.x = hit.rect.globX !== undefined ? hit.rect.globX : hit.rect.x;
+                    state.selection.y = hit.rect.globY !== undefined ? hit.rect.globY : hit.rect.y;
+                    state.selection.w = hit.rect.w;
+                    state.selection.h = hit.rect.h;
+                    state.selection.action = "move";
+                    state.selection.startX = ix;
+                    state.selection.startY = iy;
+                    state.selection.origX = state.selection.x;
+                    state.selection.origY = state.selection.y;
+
+                    selection.style.display = "block";
+                    updateSelectionBox();
+                } else {
+                    state.selection.active = true;
+                    state.selection.targetIdx = -1;
+                    state.selection.startX = ix;
+                    state.selection.startY = iy;
+                    state.selection.x = ix;
+                    state.selection.y = iy;
+
+                    if (state.defaultSize) {
+                        state.selection.w = state.defaultSize.w;
+                        state.selection.h = state.defaultSize.h;
+                        state.selection.x = ix - state.defaultSize.w / 2;
+                        state.selection.y = iy - state.defaultSize.h / 2;
+                    } else {
+                        state.selection.w = 0;
+                        state.selection.h = 0;
+                    }
+
+                    state.selection.action = "create";
+                    selection.style.display = "block";
+                    updateSelectionBox();
+                    tooltip.style.display = "none";
+                }
+            } else if (state.mode === "pan") {
+                const hit = findRectAt(ix, iy);
+                if (hit) {
+                    state.selection.active = true;
+                    state.selection.targetIdx = hit.idx;
+                    state.selection.x = hit.rect.globX !== undefined ? hit.rect.globX : hit.rect.x;
+                    state.selection.y = hit.rect.globY !== undefined ? hit.rect.globY : hit.rect.y;
+                    state.selection.w = hit.rect.w;
+                    state.selection.h = hit.rect.h;
+                    selection.style.display = "block";
+                    updateSelectionBox();
+                }
+                state.selection.startX = lx;
+                state.selection.startY = ly;
+                state.lastTx = state.tx;
+                state.lastTy = state.ty;
+            } else if (state.mode === "image" && !state.dragImg) {
+                state.activeImageId = null;
+                renderImages();
+                state.selection.startX = lx;
+                state.selection.startY = ly;
+                state.lastTx = state.tx;
+                state.lastTy = state.ty;
+            }
+        };
+
+        const handleMove = (x, y) => {
+            const rect = vp.getBoundingClientRect();
+            const lx = x - rect.left;
+            const ly = y - rect.top;
+            const ix = (lx - state.tx) / state.scale;
+            const iy = (ly - state.ty) / state.scale;
+
+            if (state.mode === "image" && state.dragImg) {
+                const img = state.images.find(i => i.id === state.dragImg.id);
+                if (img) {
+                    const dx = ix - state.dragImg.startX;
+                    const dy = iy - state.dragImg.startY;
+                    if (state.dragImg.type === "move") {
+                        const newX = Math.round(state.dragImg.origX + dx);
+                        const newY = Math.round(state.dragImg.origY + dy);
+                        const diffX = newX - img.x;
+                        const diffY = newY - img.y;
+                        img.x = newX;
+                        img.y = newY;
+                        Object.values(state.anims).forEach(anim => {
+                            anim.forEach(f => {
+                                if (f.img === img.url || (!f.img && state.images.indexOf(img) === 0)) {
+                                    if (f.globX !== undefined) f.globX += diffX;
+                                    if (f.globY !== undefined) f.globY += diffY;
+                                }
+                            });
+                        });
+                        if (state.selection.active && state.selection.targetIdx > -1) {
+                            state.selection.x += diffX;
+                            state.selection.y += diffY;
+                            updateSelectionBox();
+                        }
+                        renderOverlays();
+                    } else if (state.dragImg.type === "resize") {
+                        img.w = Math.max(10, Math.round(state.dragImg.startW + dx));
+                        img.h = Math.max(10, Math.round(state.dragImg.startH + dy));
+                    }
+                    renderImages();
+                }
+                return;
+            }
+
+            if (state.selection.active && state.mode === "select") {
+                if (state.selection.action === "create") {
+                    const w = ix - state.selection.startX;
+                    const h = iy - state.selection.startY;
+                    state.selection.w = Math.round(Math.abs(w));
+                    state.selection.h = Math.round(Math.abs(h));
+                    state.selection.x = Math.round(w > 0 ? state.selection.startX : ix);
+                    state.selection.y = Math.round(h > 0 ? state.selection.startY : iy);
+                    updateSelectionBox();
+                } else if (state.selection.action === "move") {
+                    const dx = ix - state.selection.startX;
+                    const dy = iy - state.selection.startY;
+                    let newX = state.selection.origX + dx;
+                    let newY = state.selection.origY + dy;
+
+                    state.selection.x = Math.round(newX);
+                    state.selection.y = Math.round(newY);
+                    updateSelectionBox();
+                    if (state.selection.targetIdx > -1) {
+                        const f = state.anims[state.currentAnim][state.selection.targetIdx];
+                        if (f) {
+                            let targetImg = null;
+                            if (f.img) targetImg = state.images.find(i => i.url === f.img);
+                            if (!targetImg && state.images.length > 0) targetImg = state.images[0];
+
+                            if (targetImg) {
+                                f.x = state.selection.x - targetImg.x;
+                                f.y = state.selection.y - targetImg.y;
+                                f.globX = state.selection.x;
+                                f.globY = state.selection.y;
+                            } else {
+                                f.x = state.selection.x;
+                                f.y = state.selection.y;
+                            }
+                            renderOverlays();
+                        }
+                    }
+                } else if (state.selection.action === "resize") {
+                    const dx = ix - state.selection.startX;
+                    const dy = iy - state.selection.startY;
+                    state.selection.w = Math.max(1, Math.round(state.selection.startW + dx));
+                    state.selection.h = Math.max(1, Math.round(state.selection.startH + dy));
+                    updateSelectionBox();
+
+                    if (state.selection.targetIdx > -1) {
+                        const f = state.anims[state.currentAnim][state.selection.targetIdx];
+                        f.w = state.selection.w; f.h = state.selection.h;
+                        if (state.currentAnim === "idle" && state.selection.targetIdx === 0) {
+                            state.defaultSize = { w: f.w, h: f.h };
+                            syncLinkedFrames(f.w, f.h);
+                        }
+                        renderOverlays();
+                    }
+                }
+            }
+        };
+
+        const handleEnd = () => {
+            if (state.mode === "image") {
+                state.dragImg = null;
+            }
+            if (state.selection.active && state.mode === "select") {
+                state.selection.active = false;
+                const sw = state.selection.w;
+                const sh = state.selection.h;
+
+                if (state.selection.action === "create") {
+                    if (sw > 5 && sh > 5) {
+                        if (!state.defaultSize) {
+                            state.defaultSize = { w: sw, h: sh };
+                        } else if (Math.abs(sw - state.defaultSize.w) > 2 || Math.abs(sh - state.defaultSize.h) > 2) {
+                            tooltip.style.left = (state.selection.x * state.scale + state.tx) + "px";
+                            tooltip.style.top = (state.selection.y * state.scale + state.ty) + "px";
+                            tooltip.style.display = "block";
+                        }
+                        addFrameFromSelection();
+                    } else {
+                        selection.style.display = "none";
+                    }
+                } else {
+                    renderTimeline();
+                }
+            }
+        };
+
+        const addFrameFromSelection = () => {
+            if (!state.anims[state.currentAnim]) state.anims[state.currentAnim] = [];
+
+            const cx = state.selection.x + state.selection.w / 2;
+            const cy = state.selection.y + state.selection.h / 2;
+            let targetImg = state.images.find(img => cx >= img.x && cx <= img.x + img.w && cy >= img.y && cy <= img.y + img.h);
+
+            if (!targetImg && state.images.length > 0) targetImg = state.images[0];
+
+            let relX = state.selection.x;
+            let relY = state.selection.y;
+            let imgUrl = "";
+            let bgW = null;
+            let bgH = null;
+
+            if (targetImg) {
+                relX = Math.round(state.selection.x - targetImg.x);
+                relY = Math.round(state.selection.y - targetImg.y);
+                imgUrl = targetImg.url;
+                bgW = targetImg.w;
+                bgH = targetImg.h;
+            }
+
+            const newFrame = {
+                x: relX, y: relY,
+                globX: Math.round(state.selection.x), globY: Math.round(state.selection.y),
+                w: Math.round(state.selection.w), h: Math.round(state.selection.h),
+                img: imgUrl, bgW: bgW, bgH: bgH
+            };
+
+            let inserted = false;
+            if (state.deletedIndices.length > 0) {
+                const idx = state.deletedIndices.pop();
+                if (confirm(`Make this frame number ${idx + 1}?`)) {
+                    state.anims[state.currentAnim].splice(idx, 0, newFrame);
+                    inserted = true;
+                }
+            }
+
+            if (!inserted) {
+                state.anims[state.currentAnim].push(newFrame);
+            }
+
+            renderTimeline();
+            renderOverlays();
+            selection.style.display = "none";
+        };
+
+        vp.addEventListener("mousedown", (e) => handleStart(e.clientX, e.clientY, e.target));
+        vp.addEventListener("touchstart", (e) => {
+            if (e.touches.length === 1) {
+                handleStart(e.touches[0].clientX, e.touches[0].clientY, e.target);
+            }
+        }, { passive: false });
+        window.addEventListener("mousemove", (e) => {
+            if (state.dragImg || state.selection.active || (state.mode === "pan" && e.buttons === 1) || (state.mode === "image" && e.buttons === 1 && !state.dragImg)) {
+                if (state.mode !== "pan" && !(state.mode === "image" && !state.dragImg)) handleMove(e.clientX, e.clientY);
+                else {
+                    const rect = vp.getBoundingClientRect();
+                    const lx = e.clientX - rect.left;
+                    const ly = e.clientY - rect.top;
+                    state.tx = state.lastTx + (lx - state.selection.startX);
+                    state.ty = state.lastTy + (ly - state.selection.startY);
+                    updateEditorTransform();
+                }
+            }
+        });
+        window.addEventListener("mouseup", handleEnd);
+
+        window.addEventListener("touchmove", (e) => {
+            if (state.dragImg || state.selection.active || (state.mode === "pan" && e.touches.length === 1)) {
+                e.preventDefault(); // crucial to prevent mobile scrolling while dragging
+                if (state.mode !== "pan" && !(state.mode === "image" && !state.dragImg)) handleMove(e.touches[0].clientX, e.touches[0].clientY);
+                else {
+                    const rect = vp.getBoundingClientRect();
+                    const lx = e.touches[0].clientX - rect.left;
+                    const ly = e.touches[0].clientY - rect.top;
+                    state.tx = state.lastTx + (lx - state.selection.startX);
+                    state.ty = state.lastTy + (ly - state.selection.startY);
+                    updateEditorTransform();
+                }
+            }
+        }, { passive: false });
+
+        window.addEventListener("touchend", (e) => {
+            if (e.touches.length === 0) handleEnd();
+        });
+
+        vp.addEventListener("wheel", (e) => {
+            e.preventDefault();
+            const zoomSpeed = 0.001;
+            const newScale = state.scale * (1 - e.deltaY * zoomSpeed);
+            state.scale = Math.max(0.1, Math.min(newScale, 10));
+            updateEditorTransform();
+        }, { passive: false });
+
+        document.getElementById("de-export-btn").onclick = () => {
+            const data = { anims: state.anims, images: state.images, meta: { exportedAt: Date.now(), generator: "TwoGether-DoMate" } };
+            const enc = btoa(encodeURIComponent(JSON.stringify(data)));
+            const blob = new Blob([enc], { type: "text/plain" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url; a.download = `skin-export-${Date.now()}.domate`;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+        };
+
+        document.getElementById("de-import-btn").onclick = () => document.getElementById("de-import-input").click();
+        document.getElementById("de-import-input").onchange = (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    let text = ev.target.result;
+                    let data;
+                    if (text.startsWith('{')) { data = JSON.parse(text); }
+                    else { data = JSON.parse(decodeURIComponent(atob(text))); }
+
+                    state.anims = data.anims || { idle: [], walk: [], attack: [], kiss: [], dance: [] };
+                    state.images = data.images || [];
+                    if (data.url && state.images.length === 0) addImage(data.url);
+                    renderImages();
+                    renderAnimList();
+                    renderTimeline();
+                    renderOverlays();
+                    alert("Skin loaded successfully!");
+                } catch (err) { alert("Error parsing skin file."); }
+            };
+            reader.readAsText(file); e.target.value = "";
+        };
+
+        document.getElementById("de-apply").onclick = () => {
+            const customSheet = {
+                anims: state.anims,
+                url: state.images.length > 0 ? state.images[0].url : ""
+            };
+            window.domateAPI.applySkin(customSheet, { pageOnly: false });
+        };
+
+        document.getElementById("de-apply-page").onclick = () => {
+            const customSheet = {
+                anims: state.anims,
+                url: state.images.length > 0 ? state.images[0].url : ""
+            };
+            window.domateAPI.applySkin(customSheet, { pageOnly: true });
+        };
+
+        function findRectAt(x, y) {
+            for (const [name, frames] of Object.entries(state.anims)) {
+                if (name !== state.currentAnim) continue;
+                for (let i = 0; i < frames.length; i++) {
+                    const f = frames[i];
+                    const fx = f.globX !== undefined ? f.globX : f.x;
+                    const fy = f.globY !== undefined ? f.globY : f.y;
+                    if (x >= fx && x <= fx + f.w && y >= fy && y <= fy + f.h) return { anim: name, idx: i, rect: f };
+                }
+            }
+            return null;
+        }
+
+        function renderOverlays() {
+            const container = document.getElementById("de-overlays");
+            container.innerHTML = "";
+            const frames = state.anims[state.currentAnim] || [];
+            frames.forEach((f, i) => {
+                const el = document.createElement("div");
+                el.className = "de-persistent-box";
+                const fx = f.globX !== undefined ? f.globX : f.x;
+                const fy = f.globY !== undefined ? f.globY : f.y;
+                el.style.left = fx + "px"; el.style.top = fy + "px"; el.style.width = f.w + "px"; el.style.height = f.h + "px";
+                el.innerHTML = `<div class="de-persistent-label">${i + 1}. ${state.currentAnim}</div>`;
+                container.appendChild(el);
+            });
+        }
+
+        function updateEditorTransform() {
+            const content = document.getElementById("de-content");
+            content.style.transform = `translate(${state.tx}px, ${state.ty}px) scale(${state.scale})`;
+            const inverseScale = 1 / state.scale;
+            document.querySelectorAll(".de-rect-ctrl, .de-handle, .de-source-handle").forEach((el) => el.style.transform = `scale(${inverseScale})`);
+            if (selection) selection.style.borderWidth = `${2 * inverseScale}px`;
+        }
+
+        function renderAnimList() {
+            const list = document.getElementById("de-anim-list");
+            list.innerHTML = "";
+            const createBtn = document.createElement("div");
+            createBtn.className = "de-anim-tab";
+            createBtn.innerHTML = "<span>+ New</span>";
+            createBtn.onclick = () => {
+                const name = prompt("Animation Name:");
+                if (name) { state.anims[name] = []; state.currentAnim = name; renderAnimList(); renderTimeline(); }
+            };
+            list.appendChild(createBtn);
+
+            Object.keys(state.anims).forEach((k) => {
+                const tab = document.createElement("div");
+                tab.className = `de-anim-tab ${state.currentAnim === k ? "active" : ""}`;
+                tab.innerHTML = `<span>${k}</span>`;
+                if (k !== "idle") {
+                    const del = document.createElement("div");
+                    del.className = "de-anim-btn"; del.textContent = "x";
+                    del.onclick = (e) => {
+                        e.stopPropagation();
+                        if (confirm("Delete " + k + "?")) {
+                            delete state.anims[k];
+                            if (state.currentAnim === k) state.currentAnim = "idle";
+                            renderAnimList(); renderTimeline(); renderOverlays();
+                        }
+                    };
+                    tab.appendChild(del);
+                }
+                tab.onclick = () => { state.currentAnim = k; renderAnimList(); renderTimeline(); renderOverlays(); };
+                list.appendChild(tab);
+            });
+        }
+
+        function focusFrame(i) {
+            setEditorMode('select');
+            const f = state.anims[state.currentAnim][i];
+            if (!f) return;
+            state.selection.active = true;
+            state.selection.targetIdx = i;
+            state.selection.x = f.globX !== undefined ? f.globX : f.x;
+            state.selection.y = f.globY !== undefined ? f.globY : f.y;
+            state.selection.w = f.w;
+            state.selection.h = f.h;
+            selection.style.display = "block";
+            updateSelectionBox();
+
+            const vpRect = vp.getBoundingClientRect();
+            let desiredScale = Math.min(vpRect.width / (f.w * 2), vpRect.height / (f.h * 2));
+            state.scale = Math.max(0.5, Math.min(desiredScale, 5));
+
+            state.tx = (vpRect.width / 2) - (state.selection.x + f.w / 2) * state.scale;
+            state.ty = (vpRect.height / 2) - (state.selection.y + f.h / 2) * state.scale;
+
+            updateEditorTransform();
+            renderTimeline();
+        }
+
+        function renderTimeline() {
+            const list = document.getElementById("de-timeline");
+            list.innerHTML = "";
+            const frames = state.anims[state.currentAnim] || [];
+            frames.forEach((f, i) => {
+                const d = document.createElement("div");
+                d.className = "de-frame";
+                if (state.selection.targetIdx === i && state.selection.active) d.style.borderColor = "#f1c40f";
+
+                const scale = Math.min(30 / (f.w || 1), 30 / (f.h || 1));
+                let bgStyle = `background-image: url(${f.img}); background-position: -${f.x}px -${f.y}px;`;
+                if (f.bgW && f.bgH) bgStyle += ` background-size: ${f.bgW}px ${f.bgH}px;`;
+                else bgStyle += ` background-size: initial;`;
+
+                d.innerHTML = `
+                    <div style="width:30px;height:30px;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;">
+                        <div style="width:${f.w}px;height:${f.h}px;${bgStyle}transform:scale(${scale});transform-origin:center;image-rendering:pixelated;flex-shrink:0;"></div>
+                    </div>
+                    <span>${i + 1}</span>
+                    <div class="de-frame-del">×</div>
+                `;
+
+                d.draggable = true;
+
+                d.ondragstart = (e) => {
+                    e.dataTransfer.effectAllowed = "move";
+                    e.dataTransfer.setData("text/plain", i.toString());
+                    d.style.opacity = "0.5";
+                };
+                d.ondragover = (e) => {
+                    e.preventDefault();
+                    d.style.border = "2px dashed #0984e3";
+                };
+                d.ondragleave = (e) => {
+                    d.style.border = "2px dashed #bdc3c7";
+                };
+                d.ondrop = (e) => {
+                    e.preventDefault();
+                    const fromIdx = parseInt(e.dataTransfer.getData("text/plain"));
+                    if (fromIdx !== i && !isNaN(fromIdx)) {
+                        const item = frames.splice(fromIdx, 1)[0];
+                        frames.splice(i, 0, item);
+                        if (state.selection.targetIdx === fromIdx) state.selection.targetIdx = i;
+                        else if (state.selection.targetIdx === i) state.selection.targetIdx = fromIdx;
+                        renderTimeline();
+                        renderOverlays();
+                    }
+                };
+                d.ondragend = () => {
+                    d.style.opacity = "1";
+                    renderTimeline();
+                };
+
+                let touchTimer;
+                d.ontouchstart = (e) => {
+                    if (e.target.closest('.de-frame-del')) return;
+                    touchTimer = setTimeout(() => {
+                        d.style.opacity = "0.5";
+                        d.dataset.dragging = "true";
+                        state.dragTimelineIdx = i;
+                    }, 300);
+                };
+                d.ontouchmove = (e) => {
+                    if (d.dataset.dragging === "true") {
+                        e.preventDefault();
+                        const touch = e.touches[0];
+                        const targetEl = document.elementFromPoint(touch.clientX, touch.clientY);
+                        const overFrame = targetEl ? targetEl.closest('.de-frame') : null;
+                        document.querySelectorAll('.de-frame').forEach(el => el.style.border = "2px dashed #bdc3c7");
+                        if (overFrame && overFrame !== d) overFrame.style.border = "2px dashed #0984e3";
+                    } else clearTimeout(touchTimer);
+                };
+                d.ontouchend = (e) => {
+                    clearTimeout(touchTimer);
+                    if (d.dataset.dragging === "true") {
+                        d.dataset.dragging = "false";
+                        d.style.opacity = "1";
+                        const touch = e.changedTouches[0];
+                        const targetEl = document.elementFromPoint(touch.clientX, touch.clientY);
+                        const overFrame = targetEl ? targetEl.closest('.de-frame') : null;
+                        if (overFrame && overFrame !== d) {
+                            const targetIdx = Array.from(list.children).indexOf(overFrame);
+                            if (targetIdx !== -1 && state.dragTimelineIdx !== targetIdx) {
+                                const item = frames.splice(state.dragTimelineIdx, 1)[0];
+                                frames.splice(targetIdx, 0, item);
+                                if (state.selection.targetIdx === state.dragTimelineIdx) state.selection.targetIdx = targetIdx;
+                                else if (state.selection.targetIdx === targetIdx) state.selection.targetIdx = state.dragTimelineIdx;
+                                renderOverlays();
+                            }
+                        }
+                        state.dragTimelineIdx = -1;
+                        renderTimeline();
+                    }
+                };
+
+                const delFrame = (e) => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    if (confirm("Delete this frame?")) {
+                        state.deletedIndices.push(i); frames.splice(i, 1);
+                        if (state.selection.targetIdx === i) { state.selection.active = false; selection.style.display = "none"; }
+                        renderTimeline(); renderOverlays();
+                    }
+                };
+                const delBtn = d.querySelector(".de-frame-del");
+                delBtn.onclick = delFrame;
+                delBtn.ontouchstart = delFrame;
+
+                list.appendChild(d);
+            });
+        }
+
+        let previewInterval;
+        let previewIdx = 0;
+        window.togglePreview = function () {
+            const overlay = document.getElementById('de-preview-overlay');
+            if (overlay.style.display === 'flex') {
+                overlay.style.display = 'none';
+                clearInterval(previewInterval);
+            } else {
+                const frames = state.anims[state.currentAnim] || [];
+                if (frames.length === 0) return alert("No frames to preview!");
+
+                overlay.style.display = 'flex';
+                previewIdx = 0;
+
+                const box = document.getElementById('de-preview-box');
+                const info = document.getElementById('de-preview-info');
+
+                previewInterval = setInterval(() => {
+                    const f = frames[previewIdx];
+                    box.style.backgroundImage = `url(${f.img})`;
+                    box.style.backgroundPosition = `-${f.x}px -${f.y}px`;
+                    box.style.width = `${f.w}px`;
+                    box.style.height = `${f.h}px`;
+                    if (f.bgW && f.bgH) box.style.backgroundSize = `${f.bgW}px ${f.bgH}px`;
+                    else box.style.backgroundSize = `initial`;
+
+                    info.innerText = `Frame ${previewIdx + 1} / ${frames.length}`;
+                    previewIdx = (previewIdx + 1) % frames.length;
+                }, 150);
+            }
+        };
+    </script>
+</body>
+
+</html>

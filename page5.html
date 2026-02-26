@@ -1,0 +1,294 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>This or That</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body { background: transparent; font-family: 'Patrick Hand', cursive; overflow: hidden; user-select: none; }
+        .card { background: white; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); transition: transform 0.2s; cursor: pointer; border: 4px solid transparent; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .card:hover { transform: scale(1.02); }
+        .card:active { transform: scale(0.98); }
+        .card.selected { border-color: #8e44ad; background: #fdfbf7; }
+        .avatar-float { animation: float 3s ease-in-out infinite; }
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+        .voter-avatars { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
+        .voter-avatar { width: 24px; height: 24px; background: #eee; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; border: 1px solid #ddd; }
+    </style>
+</head>
+<body>
+<div id="app" class="h-full w-full">
+    <div v-if="state.status === 'waiting'" class="h-full flex flex-col items-center justify-center p-4 text-center">
+        <div class="mb-6">
+            <h2 class="text-3xl text-purple-800 mb-2">This or That</h2>
+            <p class="text-gray-500 font-sans">Waiting for players...</p>
+        </div>
+        <div class="flex gap-4 justify-center items-center mb-8">
+            <div v-for="u in activePlayers" :key="u.id" class="flex flex-col items-center">
+                <div class="text-5xl avatar-float bg-white rounded-full p-2 shadow-sm">{{ u.avatar }}</div>
+                <span class="text-sm mt-1 text-gray-600 font-bold">{{ u.name }}</span>
+            </div>
+            <div v-if="activePlayers.length < 2" class="opacity-30 flex flex-col items-center">
+                <div class="text-5xl border-2 border-dashed border-gray-400 rounded-full w-[66px] h-[66px] flex items-center justify-center">?</div>
+                <span class="text-sm mt-1">Partner</span>
+            </div>
+        </div>
+        <div class="bg-yellow-100 p-4 rounded-xl max-w-xs text-sm text-yellow-800 mb-4">
+            <p><strong>How to play:</strong> Invite a friend to this page to start voting!</p>
+        </div>
+        <button v-if="activePlayers.length < 2" @click="invite" class="bg-purple-600 text-white px-8 py-3 rounded-full shadow-lg hover:bg-purple-700 transition font-sans font-bold flex items-center gap-2">
+            <span>💌</span> Send Invite
+        </button>
+        
+        <!-- Dev API Testing -->
+        <div class="mt-8 pt-4 border-t border-gray-200 w-full max-w-md">
+            <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2 text-center">API Testing</h3>
+            <div class="grid grid-cols-2 gap-2">
+                <button @click="testBg" class="bg-gray-200 hover:bg-gray-300 text-gray-700 text-xs py-2 px-3 rounded">
+                    Set Background (Dark)
+                </button>
+                <button @click="testLobby" class="bg-pink-100 hover:bg-pink-200 text-pink-700 text-xs py-2 px-3 rounded">
+                    Set Lobby (Love Theme)
+                </button>
+                <button @click="testStickers" class="bg-green-100 hover:bg-green-200 text-green-700 text-xs py-2 px-3 rounded">
+                    Add Stickers
+                </button>
+                 <button @click="clearStickers" class="bg-red-100 hover:bg-red-200 text-red-700 text-xs py-2 px-3 rounded">
+                    Clear Stickers
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div v-else class="h-full flex flex-col p-4 max-w-2xl mx-auto">
+        <div class="flex justify-between items-center h-12 mb-2">
+            <div class="flex -space-x-2">
+                 <div v-for="u in activePlayers" :key="u.id" class="w-10 h-10 rounded-full bg-white border-2 border-purple-100 flex items-center justify-center text-xl shadow-sm z-10" :title="u.name">
+                    {{ u.avatar }}
+                    <div v-if="hasVoted(u.id)" class="absolute -bottom-1 -right-1 w-4 h-4 bg-green-500 rounded-full border border-white"></div>
+                 </div>
+            </div>
+            <div class="bg-gray-100 px-3 py-1 rounded-full text-sm font-bold text-gray-500">
+                Round {{ state.round }}
+            </div>
+        </div>
+
+        <div class="flex-1 flex flex-col md:flex-row gap-4 py-2">
+            <div @click="vote(0)" class="flex-1 relative group">
+                <div class="card" :class="{selected: myVote === 0}">
+                    <div class="text-7xl mb-4 transition-transform group-hover:scale-110">{{ currentPair[0].emoji }}</div>
+                    <div class="text-3xl text-gray-700">{{ currentPair[0].text }}</div>
+                    <div v-if="showResults" class="voter-avatars">
+                        <div v-for="u in getVoters(0)" :key="u.id" class="voter-avatar" :title="u.name">{{ u.avatar }}</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="flex items-center justify-center">
+                <div class="w-10 h-10 bg-gray-200 rounded-full flex items-center justify-center font-bold text-gray-500 shadow-inner">OR</div>
+            </div>
+
+            <div @click="vote(1)" class="flex-1 relative group">
+                <div class="card" :class="{selected: myVote === 1}">
+                    <div class="text-7xl mb-4 transition-transform group-hover:scale-110">{{ currentPair[1].emoji }}</div>
+                    <div class="text-3xl text-gray-100">{{ currentPair[1].text }}</div>
+                    <div v-if="showResults" class="voter-avatars">
+                        <div v-for="u in getVoters(1)" :key="u.id" class="voter-avatar" :title="u.name">{{ u.avatar }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="h-20 flex items-center justify-center">
+            <div v-if="showResults" class="text-center animate-bounce-in">
+                <h3 class="text-2xl font-bold text-purple-700 mb-2">{{ resultMessage }}</h3>
+                <button @click="nextRound" class="bg-yellow-400 hover:bg-yellow-500 text-white px-8 py-2 rounded-full font-bold shadow-md transition transform hover:scale-105">
+                    Next Round ➡️
+                </button>
+            </div>
+            <div v-else-if="myVote !== undefined" class="text-gray-400 italic">
+                Waiting for others...
+            </div>
+            <div v-else class="text-gray-400 italic">
+                Tap an option to vote!
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const { createApp, reactive, computed, onMounted } = Vue;
+    createApp({
+        setup() {
+            const me = reactive({ id: null, avatar: '', name: '' });
+            const allUsers = reactive([]);
+            const state = reactive({
+                status: 'waiting',
+                pageId: null,
+                pageIndex: null,
+                round: 1,
+                votes: {},
+                currentPairIndex: 0
+            });
+            
+            const pairs = [
+                [{emoji:'☕', text:'Coffee'}, {emoji:'🍵', text:'Tea'}],
+                [{emoji:'☀️', text:'Summer'}, {emoji:'❄️', text:'Winter'}],
+                [{emoji:'🍕', text:'Pizza'}, {emoji:'🍔', text:'Burger'}],
+                [{emoji:'🐱', text:'Cats'}, {emoji:'🐶', text:'Dogs'}],
+                [{emoji:'🌅', text:'Morning'}, {emoji:'🌃', text:'Night'}],
+                [{emoji:'🎬', text:'Movie'}, {emoji:'📖', text:'Book'}],
+                [{emoji:'🏔️', text:'Mountains'}, {emoji:'🏖️', text:'Beach'}],
+                [{emoji:'🍎', text:'iOS'}, {emoji:'🤖', text:'Android'}],
+                [{emoji:'🎮', text:'Console'}, {emoji:'💻', text:'PC'}],
+                [{emoji:'🥞', text:'Pancakes'}, {emoji:'🧇', text:'Waffles'}]
+            ];
+
+            const currentPair = computed(() => pairs[state.currentPairIndex % pairs.length]);
+            
+const activePlayers = computed(() => {
+                return allUsers.filter(u => u.loc === state.pageId);
+            });
+
+            const myVote = computed(() => state.votes[me.id]);
+            const hasVoted = (uid) => state.votes[uid] !== undefined;
+            
+            const showResults = computed(() => {
+                const players = activePlayers.value;
+                if(players.length === 0) return false;
+                const votedCount = players.filter(u => state.votes[u.id] !== undefined).length;
+                return votedCount === players.length && players.length > 0;
+            });
+            
+            const resultMessage = computed(() => {
+                const votes0 = getVoters(0).length;
+                const votes1 = getVoters(1).length;
+                if(votes0 === votes1) return "It's a tie! 🤝";
+                if(votes0 > votes1) return `${currentPair.value[0].text} wins! 🎉`;
+                return `${currentPair.value[1].text} wins! 🎉`;
+            });
+
+            const getVoters = (optionIdx) => activePlayers.value.filter(u => state.votes[u.id] === optionIdx);
+
+            onMounted(() => {
+                window.parent.postMessage({ type: 'IFRAME_READY', page: 2 }, '*');
+            });
+
+            window.addEventListener('message', (e) => {
+                const data = e.data;
+                if(data.type === 'INIT') {
+                    state.pageId = data.pageId;
+                    state.pageIndex = data.pageIndex;
+                    Object.assign(me, data.user);
+                    updateUsers(data.users);
+                    checkStart();
+                } else if (data.type === 'UPDATE_USERS') {
+                    updateUsers(data.users);
+                    checkStart();
+                } else if (data.type === 'GAME_MSG' && data.game === 'TOT') {
+                    handleGameMsg(data.payload);
+                }
+            });
+
+            const updateUsers = (users) => {
+                allUsers.splice(0, allUsers.length, ...users);
+            };
+
+            const checkStart = () => {
+                if (state.status === 'waiting' && activePlayers.value.length >= 2) {
+                    state.status = 'playing';
+                } else if (state.status === 'playing' && activePlayers.value.length < 2) {
+                    state.status = 'waiting';
+                    state.votes = {};
+                }
+            };
+
+            const send = (payload) => {
+                if(!state.pageId) return;
+                window.parent.postMessage({ type: 'GAME_MSG', game: state.pageId, payload }, '*');
+            };
+
+            const handleGameMsg = (p) => {
+                if(p.type === 'VOTE') {
+                    state.votes[p.uid] = p.choice;
+                } else if (p.type === 'NEXT') {
+                    state.currentPairIndex = p.idx;
+                    state.round++;
+                    state.votes = {};
+                }
+            };
+
+            const vote = (choice) => {
+                if(myVote.value !== undefined) return;
+                state.votes[me.id] = choice;
+                send({ type: 'VOTE', uid: me.id, choice });
+            };
+
+            const nextRound = () => {
+                const nextIdx = state.currentPairIndex + 1;
+                state.currentPairIndex = nextIdx;
+                state.round++;
+                state.votes = {};
+                send({ type: 'NEXT', idx: nextIdx });
+            };
+
+            const invite = () => {
+                window.parent.postMessage({ type: 'INVITE_REQ', page: state.pageIndex, pageName: 'This or That' }, '*');
+            };
+
+            // API Testing Methods
+            const testBg = () => {
+                // Testing SET_BACKGROUND
+                window.parent.postMessage({ 
+                    type: 'SET_BACKGROUND', 
+                    payload: { 
+                        background: '#1a1a2e', 
+                        backgroundImage: 'radial-gradient(circle at 50% 50%, #2a2a4e 0%, #1a1a2e 100%)' 
+                    } 
+                }, '*');
+            };
+
+            const testLobby = () => {
+                // Testing LOBBY_SET (Emoji & Background)
+                if(!state.pageId) return;
+                window.parent.postMessage({ 
+                    type: 'LOBBY_SET', 
+                    pageId: state.pageId, 
+                    emoji: '💘',
+                    bg: 'https://images.unsplash.com/photo-1518640467707-6811f4a6ab73?auto=format&fit=crop&w=800&q=80'
+                }, '*');
+            };
+
+            const testStickers = () => {
+                // Testing LOBBY_SET (Stickers Array)
+                if(!state.pageId) return;
+                window.parent.postMessage({ 
+                    type: 'LOBBY_SET', 
+                    pageId: state.pageId, 
+                    stickers: [
+                       { content: '✨', x: 10, y: 15, rot: -10 },
+                       { content: '💖', x: 85, y: 20, rot: 15 },
+                       { content: '🍄', x: 15, y: 80, rot: 25 },
+                       { content: '🌟', x: 80, y: 85, rot: -15 }
+                    ]
+                }, '*');
+            };
+
+            const clearStickers = () => {
+                if(!state.pageId) return;
+                window.parent.postMessage({ type: 'LOBBY_SET', pageId: state.pageId, stickers: [] }, '*');
+            };
+
+            return {
+                state, activePlayers, currentPair, vote, myVote, showResults, hasVoted, getVoters, resultMessage, nextRound, invite,
+                testBg, testLobby, testStickers, clearStickers
+            };
+        }
+    }).mount('#app');
+</script>
+</body>
+</html>

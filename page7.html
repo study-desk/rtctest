@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Memory Match</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        body { background: #dff9fb; font-family: 'Fredoka', sans-serif; overflow: hidden; user-select: none; }
+        .game-board { 
+            display: grid; gap: 10px; padding: 20px; 
+            max-width: 600px; margin: 0 auto;
+            perspective: 1000px;
+        }
+        .card {
+            background: white; border-radius: 12px; cursor: pointer;
+            aspect-ratio: 3/4; position: relative; transform-style: preserve-3d;
+            transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        .card.flipped { transform: rotateY(180deg); }
+        .card.matched { opacity: 0; pointer-events: none; transform: rotateY(180deg) scale(0.8); }
+        
+        .card-face {
+            position: absolute; inset: 0; border-radius: 12px;
+            backface-visibility: hidden; display: flex; align-items: center; justify-content: center;
+            font-size: 2.5rem;
+        }
+        .front { background: #6c5ce7; background-image: radial-gradient(#a29bfe 20%, transparent 20%); background-size: 10px 10px; }
+        .back { background: white; transform: rotateY(180deg); border: 2px solid #6c5ce7; }
+        
+        .status-bar {
+            background: white; padding: 15px; border-radius: 50px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            display: flex; gap: 20px; align-items: center;
+            margin-bottom: 20px;
+        }
+        .player-badge { padding: 5px 15px; border-radius: 20px; font-weight: bold; opacity: 0.5; transition: 0.3s; display: flex; align-items: center; gap: 5px; }
+        .player-badge.active { opacity: 1; background: #6c5ce7; color: white; transform: scale(1.1); box-shadow: 0 4px 10px rgba(108, 92, 231, 0.3); }
+        
+        .lvl-badge { position: fixed; top: 10px; left: 10px; background: #fab1a0; color: white; padding: 5px 10px; border-radius: 8px; font-weight: bold; }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center h-screen">
+    <div id="app" class="w-full flex flex-col items-center">
+        
+        <div class="lvl-badge">Level {{ level }} - {{ levelName }}</div>
+
+        <!-- Game Screen -->
+        <div v-if="state === 'playing'" class="w-full flex flex-col items-center">
+            <div class="status-bar">
+                <div v-for="(u, i) in pagePlayers" :key="u.id" class="player-badge" :class="{active: turn === i}">
+                    <span class="text-xl">{{ u.avatar }}</span>
+                    <span>{{ u.name }}</span>
+                </div>
+            </div>
+
+            <div class="game-board" :style="gridStyle">
+                <div v-for="(card, idx) in cards" :key="card.id" 
+                     class="card" 
+                     :class="{ flipped: card.flipped || card.matched, matched: card.matched }"
+                     @click="flipCard(idx)">
+                    <div class="card-face front"></div>
+                    <div class="card-face back">{{ card.emoji }}</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Win Screen -->
+        <div v-if="state === 'victory'" class="text-center bg-white p-10 rounded-3xl shadow-2xl scale-110 transform transition">
+            <h1 class="text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-green-400 to-blue-500 mb-4">Level Complete!</h1>
+            <div class="text-8xl mb-8 animate-spin-slow">🎁</div>
+            <p class="text-gray-500 mb-6 font-bold">Check your inventory!</p>
+            <button v-if="isHost" @click="nextLevel" class="bg-blue-500 text-white px-8 py-3 rounded-xl font-bold shadow-lg hover:bg-blue-600 transition">
+                {{ level < 4 ? 'Next Level ➡' : 'Restart Game 🔄' }}
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        const { createApp, ref, computed, reactive, onMounted } = Vue;
+
+        createApp({
+            setup() {
+                const user = ref({});
+                const users = ref([]); // Players active in game
+                const pageId = ref(null); 
+                
+                const level = ref(1);
+                const state = ref('idle');
+                const cards = ref([]);
+                const turn = ref(0);
+                const flippedIndices = ref([]);
+                
+                const pagePlayers = computed(() => users.value);
+
+                const isHost = computed(() => {
+                    return users.value.length > 0 && users.value[0].id === user.value.id;
+                });
+                
+                const levels = {
+                    1: { cols: 4, pairs: ['🐶','🐱','🐭','🐹'], name: 'Direct Reward Test' },
+                    2: { cols: 4, pairs: ['🍎','🍌','🍇','🍉','🍒','🍓'], name: 'Choice Reward Test' },
+                    3: { cols: 4, pairs: ['⚽','🏀','🏈','⚾','🎾','🏐','🏉','🎱'], name: 'Spin Reward Test' },
+                    4: { cols: 6, pairs: ['🚗','🚕','🚙','🚌','🚎','🏎️','🚓','🚑','🚒','🚐'], name: 'Unique Check Test' }
+                };
+
+                const api = {
+                    broadcast: (p) => window.parent.postMessage({ type: 'GAME_MSG', game: 'MEMO', payload: p }, '*'),
+                    reward: (p) => window.parent.postMessage({ type: 'REWARD', ...p }, '*'),
+                    dodo: (msg) => window.parent.postMessage({ type: 'DODO_CMD', action: 'say', message: msg }, '*'),
+                    init: () => window.parent.postMessage({ type: 'IFRAME_READY' }, '*'),
+                    configureLobby: (cfg) => window.parent.postMessage({ type: 'LOBBY_INIT', pageId: pageId.value, config: cfg }, '*')
+                };
+
+                const gridStyle = computed(() => ({
+                    gridTemplateColumns: `repeat(${levels[level.value].cols}, 1fr)`
+                }));
+
+                const levelName = computed(() => levels[level.value].name);
+
+                // --- Game Logic ---
+
+                const startLevel = (lvl) => {
+                    const cfg = levels[lvl];
+                    const deck = [...cfg.pairs, ...cfg.pairs]
+                        .sort(() => Math.random() - 0.5)
+                        .map((emoji, id) => ({ id, emoji, flipped: false, matched: false }));
+                    
+                    api.broadcast({ type: 'START_LEVEL', deck, level: lvl });
+                };
+
+                const flipCard = (idx) => {
+                    if (state.value !== 'playing') return;
+                    if (cards.value[idx].flipped || cards.value[idx].matched) return;
+                    if (flippedIndices.value.length >= 2) return;
+
+                    api.broadcast({ type: 'FLIP', idx });
+                };
+
+                const checkMatch = () => {
+                    if (!isHost.value) return; 
+
+                    const [i1, i2] = flippedIndices.value;
+                    const c1 = cards.value[i1];
+                    const c2 = cards.value[i2];
+
+                    if (c1.emoji === c2.emoji) {
+                        api.broadcast({ type: 'MATCH', indices: [i1, i2] });
+                        
+                        const remaining = cards.value.filter(c => !c.matched && c.id !== c1.id && c.id !== c2.id);
+                        if (remaining.length === 0) {
+                            setTimeout(() => api.broadcast({ type: 'VICTORY' }), 1000);
+                        }
+                    } else {
+                        setTimeout(() => {
+                            api.broadcast({ type: 'MISMATCH', indices: [i1, i2] });
+                        }, 1000);
+                    }
+                };
+
+                const giveRewards = () => {
+                    const opts = {
+                        1: { mode: 'direct', gold: 50, items: [{ id: 'mem_c', name: 'Memory Card', icon: '🃏', rarity: 'common' }] },
+                        2: { mode: 'choice', gold: 100, items: [{ id: 'hp', name: 'HP Potion', icon: '🍷', rarity: 'rare' }, { id: 'mp', name: 'MP Potion', icon: '🧪', rarity: 'rare' }] },
+                        3: { mode: 'spin', gold: 200, items: [{id:'sw', icon:'⚔️', name:'Sword', rarity:'epic'}, {id:'sh', icon:'🛡️', name:'Shield', rarity:'rare'}, {id:'gd', icon:'💰', name:'Gold', rarity:'common'}] },
+                        4: { mode: 'direct', unique: true, fallbackGold: 500, items: [{ id: 'tr', name: 'Trophy', icon: '🏆', rarity: 'legendary' }] }
+                    };
+                    api.reward(opts[level.value] || {});
+                };
+
+                const nextLevel = () => {
+                    if (level.value < 4) {
+                        level.value++;
+                        startLevel(level.value);
+                    } else {
+                        level.value = 1;
+                        api.broadcast({ type: 'RESET' });
+                    }
+                };
+
+                // --- Event Handling ---
+
+                window.addEventListener('message', (e) => {
+                    const data = e.data;
+                    if (!data) return;
+
+                    if (data.type === 'INIT') {
+                        user.value = data.user;
+                        users.value = data.users || [data.user];
+                        pageId.value = data.pageId;
+                        
+                        // Register Lobby Configuration
+                        api.configureLobby({
+                            title: 'Memory Match',
+                            minPlayers: 1,
+                            maxPlayers: 4,
+                            autoStart: false,
+                            entryBet: 10,
+                            winnerReward: 'Rare Card'
+                        });
+                    }
+
+                    // Host Triggered Start
+                    if (data.type === 'GAME_START') {
+                        users.value = data.players; // Snapshot players
+                        if (isHost.value) startLevel(1);
+                    }
+
+                    if (data.type === 'GAME_MSG' && data.game === 'MEMO') {
+                        const p = data.payload;
+
+                        if (p.type === 'START_LEVEL') {
+                            level.value = p.level;
+                            cards.value = p.deck;
+                            state.value = 'playing';
+                            flippedIndices.value = [];
+                            turn.value = 0;
+                            api.dodo(`Level ${p.level} Started!`);
+                        }
+
+                        if (p.type === 'FLIP') {
+                            const c = cards.value[p.idx];
+                            if (c) {
+                                c.flipped = true;
+                                flippedIndices.value.push(p.idx);
+                                if (flippedIndices.value.length === 2 && isHost.value) {
+                                    checkMatch();
+                                }
+                            }
+                        }
+
+                        if (p.type === 'MATCH') {
+                            p.indices.forEach(i => cards.value[i].matched = true);
+                            flippedIndices.value = [];
+                        }
+
+                        if (p.type === 'MISMATCH') {
+                            p.indices.forEach(i => cards.value[i].flipped = false);
+                            flippedIndices.value = [];
+                            turn.value = (turn.value + 1) % pagePlayers.value.length;
+                        }
+
+                        if (p.type === 'VICTORY') {
+                            state.value = 'victory';
+                            if (isHost.value) giveRewards();
+                            api.dodo(`Level Cleared!`);
+                        }
+                        
+                        if (p.type === 'RESET') {
+                            state.value = 'playing';
+                            if(isHost.value) startLevel(1);
+                        }
+                    }
+                });
+
+                onMounted(() => api.init());
+
+                return { 
+                    state, cards, level, turn, isHost, gridStyle, levelName, 
+                    pagePlayers, 
+                    flipCard, nextLevel
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

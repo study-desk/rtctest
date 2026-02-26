@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guess Me!</title>
+  <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Nunito:wght@400;700&display=swap"
+    rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  <style>
+    body {
+      background: transparent;
+      font-family: "Patrick Hand", cursive;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.9);
+      border-radius: 20px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+      border: 2px solid rgba(255, 255, 255, 0.5);
+      backdrop-filter: blur(5px);
+      transition: transform 0.2s;
+    }
+
+    .btn-action {
+      background: #6c5ce7;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 50px;
+      font-size: 1.2rem;
+      cursor: pointer;
+      transition: 0.2s;
+      box-shadow: 0 4px 10px rgba(108, 92, 231, 0.3);
+    }
+
+    .btn-action:hover {
+      transform: scale(1.05);
+      background: #5f27cd;
+    }
+
+    .btn-action:disabled {
+      background: #bdc3c7;
+      cursor: not-allowed;
+    }
+
+    .avatar-bubble {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      border: 2px solid #eee;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+    }
+
+    .option-btn {
+      background: white;
+      border: 2px solid #eee;
+      border-radius: 12px;
+      padding: 15px;
+      font-size: 1.1rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: center;
+    }
+
+    .option-btn:hover {
+      border-color: #6c5ce7;
+      color: #6c5ce7;
+      transform: translateY(-2px);
+    }
+
+    .option-btn.selected {
+      background: #6c5ce7;
+      color: white;
+      border-color: #6c5ce7;
+    }
+
+    .option-btn.reveal-correct {
+      background: #2ecc71;
+      color: white;
+      border-color: #2ecc71;
+    }
+
+    .fade-enter-active,
+    .fade-leave-active {
+      transition: opacity 0.3s ease;
+    }
+
+    .fade-enter-from,
+    .fade-leave-to {
+      opacity: 0;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="app" class="h-screen w-screen flex flex-col p-4 items-center justify-center">
+
+    <!-- GAME PHASE (Lobby handled by Parent) -->
+    <transition name="fade" mode="out-in">
+
+      <!-- QUESTION PHASE -->
+      <div v-if="state === 'answering'" class="card p-6 w-full max-w-md" key="answering">
+        <div class="text-center mb-4">
+          <span
+            class="bg-purple-100 text-purple-600 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest">
+            Round {{ round + 1 }}
+          </span>
+        </div>
+        <h2 class="text-2xl font-bold text-center mb-6">{{ currentQuestion.text }}</h2>
+
+        <div class="grid grid-cols-1 gap-3">
+          <div v-for="(opt, idx) in currentQuestion.options" :key="idx" class="option-btn"
+            :class="{ 'selected': mySelection === idx }" @click="selectOption(idx)">
+            {{ opt }}
+          </div>
+        </div>
+        <div class="mt-4 text-center text-sm text-gray-400">
+          Waiting for players... {{ Object.keys(answers).length }}/{{ users.length }}
+        </div>
+      </div>
+
+      <!-- GUESSING PHASE -->
+      <div v-else-if="state === 'guessing'" class="card p-6 w-full max-w-md" key="guessing">
+        <div class="flex flex-col items-center mb-4">
+          <div class="avatar-bubble scale-125 mb-2">{{ subject.avatar }}</div>
+          <h2 class="text-xl font-bold">What did {{ subject.name }} pick?</h2>
+        </div>
+
+        <h3 class="text-center text-gray-500 mb-4 italic">"{{ currentQuestion.text }}"</h3>
+
+        <div v-if="user.id !== subject.id" class="grid grid-cols-1 gap-3">
+          <div v-for="(opt, idx) in currentQuestion.options" :key="idx" class="option-btn"
+            :class="{ 'selected': myGuess === idx }" @click="submitGuess(idx)">
+            {{ opt }}
+          </div>
+        </div>
+        <div v-else class="text-center p-4 bg-gray-50 rounded-lg border-2 border-dashed border-gray-200 text-gray-500">
+          Shhh! 🤫<br>Let them guess your answer.
+        </div>
+      </div>
+
+      <!-- RESULTS PHASE -->
+      <div v-else-if="state === 'results'" class="card p-6 w-full max-w-md text-center" key="results">
+        <h2 class="text-2xl font-bold mb-2">The Answer Was...</h2>
+
+        <div class="option-btn reveal-correct mb-6 pointer-events-none transform scale-105 shadow-lg">
+          {{ currentQuestion.options[correctAnswer] }}
+        </div>
+
+        <div class="flex flex-col gap-2 mb-6">
+          <div v-for="res in roundResults" :key="res.id"
+            class="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
+            <div class="flex items-center gap-2">
+              <span>{{ res.avatar }}</span>
+              <span class="font-bold">{{ res.name }}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-sm text-gray-500">{{ currentQuestion.options[res.guess] || 'No guess' }}</span>
+              <span v-if="res.correct" class="text-green-500 font-bold">+10</span>
+              <span v-else class="text-red-400">❌</span>
+            </div>
+          </div>
+        </div>
+
+        <button v-if="isHost" class="btn-action" @click="nextRound">
+          {{ round >= 2 ? 'Finish Game' : 'Next Round' }}
+        </button>
+      </div>
+
+      <!-- GAME OVER PHASE -->
+      <div v-else-if="state === 'gameover'" class="card p-8 w-full max-w-md text-center" key="gameover">
+        <div class="text-6xl mb-4">🏆</div>
+        <h1 class="text-4xl font-bold mb-2 text-yellow-500">Winner!</h1>
+        <div class="text-2xl font-bold text-gray-700 mb-6">{{ winner.name }}</div>
+
+        <div class="bg-yellow-50 p-4 rounded-xl mb-6">
+          <div class="text-sm text-gray-500 uppercase tracking-widest font-bold">Total Score</div>
+          <div class="text-4xl font-black text-yellow-600">{{ winner.score }}</div>
+        </div>
+
+        <button class="text-gray-400 underline hover:text-gray-600" @click="resetGame">Play Again</button>
+      </div>
+
+    </transition>
+  </div>
+
+  <script>
+    const { createApp, ref, reactive, computed, onMounted } = Vue;
+
+    createApp({
+      setup() {
+        const user = ref({});
+        const users = ref([]);
+        const state = ref('waiting'); // waiting, answering, guessing, results, gameover
+        const round = ref(0);
+        const pageId = ref(null);
+        const scores = reactive({});
+
+        // Game Data
+        const questions = [
+          { text: "What is the best pet?", options: ["🐶 Dog", "🐱 Cat", "🦜 Bird", "🪨 Rock"] },
+          { text: "Best superpower?", options: ["✈️ Flight", "👻 Invisibility", "💪 Strength", "🧠 Telepathy"] },
+          { text: "Ideal vacation?", options: ["🏖️ Beach", "🏔️ Mountains", "🏙️ City", "🏠 Staycation"] }
+        ];
+
+        const answers = reactive({});
+        const guesses = reactive({});
+        const mySelection = ref(null);
+        const myGuess = ref(null);
+
+        // API Wrappers
+        const api = {
+          send: (type, payload) => window.parent.postMessage({ type, ...payload }, '*'),
+          broadcast: (payload) => window.parent.postMessage({ type: 'GAME_MSG', game: 'GSM', payload }, '*'),
+          dodo: (action, msg, target) => window.parent.postMessage({ type: 'DODO_CMD', action, message: msg, targetId: target }, '*'),
+          configureLobby: (cfg) => window.parent.postMessage({ type: 'LOBBY_INIT', pageId: pageId.value, config: cfg }, '*'),
+          winner: (name) => window.parent.postMessage({ type: 'WINNER', winner: name, pageId: 'GSM' }, '*')
+        };
+
+        const isHost = computed(() => users.value.length > 0 && users.value[0].id === user.value.id);
+        const currentQuestion = computed(() => questions[round.value % questions.length]);
+        const subject = computed(() => users.value.length > 0 ? users.value[round.value % users.value.length] : { name: '?', id: '?' });
+        const correctAnswer = computed(() => answers[subject.value.id]);
+
+        const roundResults = computed(() => {
+          return users.value
+            .filter(u => u.id !== subject.value.id)
+            .map(u => ({
+              id: u.id,
+              name: u.name,
+              avatar: u.avatar,
+              guess: guesses[u.id],
+              correct: guesses[u.id] === correctAnswer.value
+            }));
+        });
+
+        const winner = computed(() => {
+          const winnerId = Object.keys(scores).reduce((a, b) => scores[a] > scores[b] ? a : b, Object.keys(scores)[0]);
+          const u = users.value.find(x => x.id === winnerId);
+          return u ? { ...u, score: scores[winnerId] } : { name: 'Nobody', score: 0 };
+        });
+
+        // Logic
+        const startGame = () => {
+          // Game Logic Init
+          state.value = 'answering';
+          round.value = 0;
+          Object.keys(answers).forEach(k => delete answers[k]);
+          Object.keys(guesses).forEach(k => delete guesses[k]);
+          mySelection.value = null;
+          myGuess.value = null;
+
+          api.broadcast({ type: 'START_GAME' });
+          api.dodo('say', `Guess Me game started! Round 1 subject: ${subject.value.name}`);
+        };
+
+        const selectOption = (idx) => {
+          mySelection.value = idx;
+          api.broadcast({ type: 'ANSWER', userId: user.value.id, idx });
+          api.dodo('whisper', `You selected: ${currentQuestion.value.options[idx]}`, user.value.id);
+        };
+
+        const submitGuess = (idx) => {
+          myGuess.value = idx;
+          api.broadcast({ type: 'GUESS', userId: user.value.id, idx });
+        };
+
+        const nextRound = () => {
+          if (round.value >= questions.length - 1) {
+            api.broadcast({ type: 'END_GAME', winner: winner.value });
+            api.winner(winner.value.name);
+          } else {
+            api.broadcast({ type: 'NEXT_ROUND', round: round.value + 1 });
+          }
+        };
+
+        const resetGame = () => {
+          api.broadcast({ type: 'RESET' });
+        };
+
+        // Message Handler
+        window.addEventListener('message', (e) => {
+          const data = e.data;
+          if (!data) return;
+
+          if (data.type === 'INIT') {
+            user.value = data.user;
+            users.value = data.users;
+            pageId.value = data.pageId;
+
+            // Register Lobby Configuration
+            api.configureLobby({
+              title: 'Guess Me!',
+              minPlayers: 2,
+              maxPlayers: 3,
+              autoStart: false,
+              entryBet: 20,
+              winnerReward: 'Mind Reader Badge 🧠'
+            });
+
+            data.users.forEach(u => { if (scores[u.id] === undefined) scores[u.id] = 0; });
+          }
+
+          // Host Triggered Start
+          if (data.type === 'GAME_START') {
+            users.value = data.players; // Snapshot players
+            if (isHost.value) startGame();
+            else state.value = 'answering'; // Sync state for clients
+          }
+
+          if (data.type === 'GAME_MSG' && data.game === 'GSM') {
+            const p = data.payload;
+
+            if (p.type === 'START_GAME') {
+              state.value = 'answering';
+              round.value = 0;
+              Object.keys(answers).forEach(k => delete answers[k]);
+              Object.keys(guesses).forEach(k => delete guesses[k]);
+              mySelection.value = null;
+              myGuess.value = null;
+            }
+
+            if (p.type === 'ANSWER') {
+              answers[p.userId] = p.idx;
+              if (isHost.value && Object.keys(answers).length >= users.value.length) {
+                api.broadcast({ type: 'GOTO_GUESSING' });
+              }
+            }
+
+            if (p.type === 'GOTO_GUESSING') {
+              state.value = 'guessing';
+            }
+
+            if (p.type === 'GUESS') {
+              guesses[p.userId] = p.idx;
+              if (isHost.value && Object.keys(guesses).length >= users.value.length - 1) {
+                let roundScores = {};
+                const correct = answers[subject.value.id];
+                Object.entries(guesses).forEach(([uid, guess]) => {
+                  if (guess === correct) {
+                    roundScores[uid] = 10;
+                  }
+                });
+                api.broadcast({ type: 'GOTO_RESULTS', roundScores });
+              }
+            }
+
+            if (p.type === 'GOTO_RESULTS') {
+              state.value = 'results';
+              Object.entries(p.roundScores).forEach(([uid, points]) => {
+                scores[uid] = (scores[uid] || 0) + points;
+              });
+            }
+
+            if (p.type === 'NEXT_ROUND') {
+              round.value = p.round;
+              state.value = 'answering';
+              Object.keys(answers).forEach(k => delete answers[k]);
+              Object.keys(guesses).forEach(k => delete guesses[k]);
+              mySelection.value = null;
+              myGuess.value = null;
+            }
+
+            if (p.type === 'END_GAME') {
+              state.value = 'gameover';
+            }
+
+            if (p.type === 'RESET') {
+              state.value = 'answering'; // Reset immediately to game if requested
+              round.value = 0;
+              Object.keys(scores).forEach(k => scores[k] = 0);
+            }
+          }
+        });
+
+        onMounted(() => window.parent.postMessage({ type: 'IFRAME_READY' }, '*'));
+
+        return {
+          user, users, state, round, isHost,
+          currentQuestion, subject, correctAnswer, roundResults, winner,
+          mySelection, myGuess,
+          selectOption, submitGuess, nextRound, resetGame,
+          answers
+        };
+      }
+    }).mount('#app');
+  </script>
+</body>
+
+</html>

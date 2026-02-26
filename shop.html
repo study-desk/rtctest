@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Golden Emporium</title>
+    <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Nunito:wght@400;700&display=swap"
+        rel="stylesheet" />
+    <script src="./lib/tailwind.js"></script>
+    <script src="./lib/vue.js"></script>
+    <script src="./lib/gsap.js"></script>
+    <script src="./lib/popper.js"></script>
+    <script src="./lib/tippy.js"></script>
+
+    <style>
+        :root {
+            --paper: #fdfbf7;
+            --ink: #2c3e50;
+            --accent: #f1c40f;
+        }
+
+        html,
+        body {
+            height: 100vh;
+            width: 100vw;
+            margin: 0;
+            overflow: hidden;
+            background: transparent;
+            user-select: none;
+            font-family: 'Patrick Hand', cursive;
+        }
+
+        #app {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .scene {
+            position: relative;
+            z-index: 10;
+            width: 90vw;
+            height: 75vh;
+            max-width: 1000px;
+            max-height: 800px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transform-style: preserve-3d;
+            transition: transform 0.3s ease-out;
+        }
+
+        .notebook {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transform: rotateY(0deg);
+            /* Default closed */
+            transition: transform 0.8s cubic-bezier(0.645, 0.045, 0.355, 1);
+        }
+
+        .page {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            border-radius: 10px 20px 20px 10px;
+            transform-origin: left center;
+            transform-style: preserve-3d;
+            background: var(--paper);
+        }
+
+        .page.page-shadow {
+            box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.05), 0 5px 20px rgba(0, 0, 0, 0.15);
+        }
+
+        @media (min-width: 768px) {
+            .page {
+                width: 50%;
+                left: 50%;
+                border-radius: 0 20px 20px 0;
+            }
+        }
+
+        .page-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            backface-visibility: hidden;
+            overflow: hidden;
+            background: var(--paper);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .front {
+            z-index: 2;
+            border-radius: 0 20px 20px 0;
+        }
+
+        .back {
+            transform: rotateY(180deg);
+            z-index: 1;
+            border-radius: 20px 0 0 20px;
+            border-right: 1px solid #ddd;
+        }
+
+        /* Cover Styles */
+        .cover-face {
+            background: linear-gradient(135deg, #f1c40f 0%, #f39c12 100%);
+            border-radius: 0 20px 20px 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #fff;
+            box-shadow: inset 0 0 50px rgba(255, 255, 255, 0.4);
+            cursor: pointer;
+        }
+
+        .patternize-parent {
+            position: relative;
+            z-index: 1;
+            overflow: hidden;
+        }
+
+        .patternize-parent>*:not(.patternize-bg) {
+            position: relative;
+            z-index: 2;
+        }
+
+        .patternize-bg {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background-position: 0 0;
+            transition: opacity 0.3s;
+            z-index: 0;
+            border-radius: inherit;
+        }
+
+        .patternize-parent:hover .patternize-bg {
+            opacity: var(--pattern-hover-op, 0.4) !important;
+            animation: patternizeScroll 2s linear infinite;
+        }
+
+        @keyframes patternizeScroll {
+            from {
+                background-position: 0 0;
+            }
+
+            to {
+                background-position: var(--pattern-size, 60px) var(--pattern-size, 60px);
+            }
+        }
+
+        .back-cover {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -50;
+            pointer-events: none;
+            border-radius: 10px 20px 20px 10px;
+        }
+
+        .back-cover::after {
+            content: '';
+            position: absolute;
+            top: 4px;
+            left: 2px;
+            right: -16px;
+            bottom: -16px;
+            background: #2c3e50;
+            border-radius: 0 24px 24px 0;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 12px 12px 30px rgba(0, 0, 0, 0.5);
+            z-index: -2;
+        }
+
+        .paper-stack {
+            position: absolute;
+            top: 2px;
+            left: 0;
+            right: -8px;
+            bottom: -8px;
+            background: linear-gradient(to right, #f2e8d5 0%, #f7efdc 10%, #f2e8d5 100%);
+            border-radius: 0 22px 22px 0;
+            border-right: 1px solid #dcd0b0;
+            border-bottom: 1px solid #dcd0b0;
+            z-index: -1;
+        }
+
+        @media (min-width: 768px) {
+            .back-cover {
+                width: 50%;
+                left: 50%;
+                border-radius: 0 20px 20px 0;
+            }
+
+            .back-cover::after {
+                border-radius: 0 24px 24px 0;
+            }
+
+            .paper-stack {
+                border-radius: 0 22px 22px 0;
+            }
+        }
+
+        /* Inventory / Shop Layout */
+        .inv-layout {
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+            font-family: 'Patrick Hand';
+            color: #2c3e50;
+        }
+
+        .inv-header {
+            font-size: 2rem;
+            font-weight: bold;
+            border-bottom: 2px dashed #bdc3c7;
+            padding-bottom: 5px;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .inv-tabs {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 15px;
+        }
+
+        .inv-tab {
+            flex: 1;
+            text-align: center;
+            padding: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 800;
+            color: #7f8c8d;
+            border-radius: 16px 16px 0 0;
+            transition: 0.2s;
+            border: 1px solid rgba(0, 0, 0, 0.05);
+            border-bottom: none;
+            background: linear-gradient(to bottom, #f5f6fa, #fdfbf7);
+        }
+
+        .inv-tab.active {
+            color: #2c3e50;
+            background: #fff;
+            box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.05);
+            z-index: 10;
+        }
+
+        .inv-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            row-gap: 35px;
+            overflow-y: auto;
+            padding: 5px;
+            padding-bottom: 20px;
+        }
+
+        @media (min-width: 768px) {
+            .inv-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+
+        .inv-slot {
+            aspect-ratio: 1/1;
+            border-radius: 16px;
+            border: 4px solid white;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: 0.2s;
+            background: white;
+        }
+
+        .inv-slot:hover {
+            transform: scale(1.08) rotate(-2deg);
+            z-index: 10;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            border-color: #f1c40f;
+        }
+
+        .inv-icon {
+            font-size: 2.5rem;
+            filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.15));
+        }
+
+        .inv-item-name {
+            position: absolute;
+            top: 110%;
+            width: 140%;
+            text-align: center;
+            font-size: 0.75rem;
+            font-weight: 800;
+            color: #2c3e50;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            pointer-events: none;
+        }
+
+        .price-tag {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            background: #2ecc71;
+            color: white;
+            padding: 2px 6px;
+            border-radius: 8px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+            border: 2px solid white;
+            font-family: 'Nunito';
+        }
+
+        /* Package List (Left Page) */
+        .pkg-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            overflow-y: auto;
+            flex: 1;
+        }
+
+        .pkg-item {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 12px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+            cursor: pointer;
+            transition: 0.2s;
+            border: 2px solid transparent;
+        }
+
+        .pkg-item:hover {
+            transform: translateY(-2px);
+            border-color: #f1c40f;
+        }
+
+        .pkg-icon {
+            font-size: 2rem;
+        }
+
+        .pkg-info {
+            flex: 1;
+        }
+
+        .pkg-name {
+            font-weight: bold;
+            font-size: 1.1rem;
+            line-height: 1;
+        }
+
+        .pkg-cost {
+            font-family: 'Nunito';
+            font-weight: bold;
+            color: #27ae60;
+        }
+
+        /* Rarity Gradients */
+        .inv-rarity-common {
+            background: linear-gradient(135deg, #b2bec3, #dfe6e9);
+        }
+
+        .inv-rarity-rare {
+            background: linear-gradient(135deg, #74b9ff, #0984e3);
+            color: white;
+        }
+
+        .inv-rarity-epic {
+            background: linear-gradient(135deg, #a29bfe, #6c5ce7);
+            color: white;
+        }
+
+        .inv-rarity-legendary {
+            background: linear-gradient(135deg, #ffeaa7, #fdcb6e);
+        }
+
+        .inv-rarity-mythic {
+            background: linear-gradient(135deg, #ff7675, #d63031);
+            color: white;
+        }
+
+        /* Tippy Theme (Exact Match) */
+        .tippy-box[data-theme~='custom-rarity'] {
+            background: var(--rarity-bg);
+            color: white;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            font-family: 'Nunito', sans-serif;
+            border-radius: 16px;
+            overflow: hidden;
+        }
+
+        .tippy-box[data-theme~='custom-rarity']>.tippy-content {
+            padding: 0;
+        }
+
+        .tippy-box[data-theme~='custom-rarity'][data-placement^='top']>.tippy-arrow::before {
+            border-top-color: var(--rarity-color);
+        }
+
+        .tt-container {
+            width: 200px;
+            text-align: left;
+        }
+
+        .tt-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(4px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .tt-icon {
+            font-size: 1.8rem;
+            filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.2));
+        }
+
+        .tt-info {
+            flex: 1;
+        }
+
+        .tt-name {
+            font-weight: 800;
+            font-size: 1rem;
+            line-height: 1.1;
+            margin-bottom: 2px;
+        }
+
+        .tt-badge {
+            font-size: 0.6rem;
+            text-transform: uppercase;
+            font-weight: 800;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 2px 6px;
+            border-radius: 6px;
+        }
+
+        .tt-body {
+            padding: 10px;
+            background: white;
+            color: #2c3e50;
+        }
+
+        .tt-desc {
+            font-style: italic;
+            font-size: 0.8rem;
+            margin-bottom: 8px;
+            border-left: 3px solid #eee;
+            padding-left: 8px;
+        }
+
+        .tt-price {
+            font-weight: 900;
+            font-size: 1.1rem;
+            color: #f39c12;
+            text-align: right;
+        }
+
+        .rope-handle {
+            position: absolute;
+            top: -40px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 4px;
+            height: 60px;
+            bg: #8e44ad;
+            z-index: -1;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="shop-app">
+        <div class="scene">
+            <div class="notebook"
+                :style="{ transform: isBookOpen ? 'translateX(0%) rotateY(0deg)' : 'translateX(0%) rotateY(0deg)' }">
+                <div class="back-cover">
+                    <div class="paper-stack"></div>
+                </div>
+
+                <!-- Page 0: Cover -->
+                <!-- Page 0: Cover & Bank -->
+                <div class="page page-0" style="z-index: 50;">
+                    <div class="page-face front cover-face" @click="nextPage">
+                        <div class="text-8xl mb-6 filter drop-shadow-[0_0_20px_rgba(241,196,15,0.8)] animate-pulse">🍩
+                        </div>
+                        <h1 class="text-6xl text-white font-bold text-center drop-shadow-lg tracking-wider"
+                            style="font-family: 'Dancing Script'; text-shadow: 3px 3px 6px rgba(0,0,0,0.4);">SHOP BOOK
+                        </h1>
+                        <div class="mt-8 text-white font-bold text-center italic px-8 opacity-90 leading-relaxed"
+                            style="font-size: 1.2rem; max-width: 80%;">
+                            "Money is made to be spent not to be stacked, live life!"
+                        </div>
+                    </div>
+                    <div class="page-face back texture-paper" @click="prevPage">
+                        <button @click.stop="closeShop"
+                            class="absolute top-4 left-4 z-50 px-3 py-1 bg-red-500 text-white rounded-full shadow-md font-bold hover:bg-red-600 transition border-2 border-white">Close
+                            Shop</button>
+                        <div class="inv-layout pt-16">
+                            <div class="inv-header">
+                                <span>🏦 The Bank</span>
+                                <span class="text-[#f1c40f] bg-white px-3 py-1 rounded-full border shadow-sm text-lg">
+                                    {{ walletBalance }} 🍩
+                                </span>
+                            </div>
+                            <div class="pkg-list">
+                                <div v-for="pkg in stripePackages" :key="pkg.id" class="pkg-item"
+                                    @click.stop="buyDonuts(pkg)">
+                                    <div class="pkg-icon">{{ pkg.icon }}</div>
+                                    <div class="pkg-info">
+                                        <div class="pkg-name">{{ pkg.amount }} Donuts</div>
+                                        <div class="pkg-cost">${{ (pkg.priceCents/100).toFixed(2) }}</div>
+                                    </div>
+                                    <div class="text-2xl text-gray-300">➜</div>
+                                </div>
+                            </div>
+                            <div class="mt-4 text-center text-xs text-gray-400 italic">Secure payments powered by Stripe
+                                (Mock)</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Page 1: Consumables & Cosmetics -->
+                <div class="page page-1" style="z-index: 49;" v-if="currentPage >= 0">
+                    <div class="page-face front texture-paper" @click="nextPage">
+                        <div class="inv-layout">
+                            <div class="inv-header">⚡ Consumables</div>
+                            <div class="inv-grid">
+                                <div v-for="item in boosts" :key="item.id" class="inv-slot patternize-parent"
+                                    :class="'inv-rarity-' + (item.rarity || 'common')" :data-name="item.name"
+                                    :data-desc="item.desc" :data-price="item.price" :data-icon="item.icon"
+                                    :data-rarity="item.rarity" @click.stop="purchaseItem(item)"
+                                    v-patternize="{ icon: item.icon, rot: 45, opacity: 0.15 }">
+                                    <div class="price-tag">{{ item.price }}</div>
+                                    <div class="inv-icon">{{ item.icon }}</div>
+                                    <div class="inv-item-name">{{ item.name }}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="page-face back texture-paper" @click="prevPage">
+                        <div class="inv-layout">
+                            <div class="inv-header">✨ Cosmetics</div>
+                            <div class="inv-grid">
+                                <div v-for="item in cosmetics" :key="item.id" class="inv-slot patternize-parent"
+                                    :class="'inv-rarity-' + (item.rarity || 'common')" :data-name="item.name"
+                                    :data-desc="item.desc" :data-price="item.price" :data-icon="item.icon"
+                                    :data-rarity="item.rarity" @click.stop="purchaseItem(item)"
+                                    v-patternize="{ icon: item.icon, rot: 45, opacity: 0.15 }">
+                                    <div class="price-tag">{{ item.price }}</div>
+                                    <div class="inv-icon">{{ item.icon }}</div>
+                                    <div class="inv-item-name">{{ item.name }}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Page 2: Rares & End -->
+                <div class="page page-2" style="z-index: 48;" v-if="currentPage >= 1">
+                    <div class="page-face front texture-paper" @click="nextPage">
+                        <div class="inv-layout">
+                            <div class="inv-header">💎 Rare Finds</div>
+                            <div class="inv-grid">
+                                <div v-for="item in rares" :key="item.id" class="inv-slot patternize-parent"
+                                    :class="'inv-rarity-' + (item.rarity || 'common')" :data-name="item.name"
+                                    :data-desc="item.desc" :data-price="item.price" :data-icon="item.icon"
+                                    :data-rarity="item.rarity" @click.stop="purchaseItem(item)"
+                                    v-patternize="{ icon: item.icon, rot: 45, opacity: 0.15 }">
+                                    <div class="price-tag">{{ item.price }}</div>
+                                    <div class="inv-icon">{{ item.icon }}</div>
+                                    <div class="inv-item-name">{{ item.name }}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="page-face back texture-paper" @click="prevPage">
+                        <div class="inv-layout items-center justify-center h-full">
+                            <div class="text-3xl text-gray-400 font-bold opacity-50">More items coming soon...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+    </div>
+    </div>
+
+    <script>
+        window.updatePattern = (el, binding) => {
+            let config = binding.value || {};
+            let icon = config.icon || '✨';
+            let rot = config.rot !== undefined ? config.rot : 45;
+            let size = config.size || 60;
+            let opacity = config.opacity !== undefined ? config.opacity : 0.15;
+
+            const fontSize = size / 3;
+            const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}'>
+                <text x='${size / 4}' y='${size / 4}' font-size='${fontSize}' transform='rotate(${rot} ${size / 4} ${size / 4})' text-anchor='middle' dominant-baseline='central' opacity='0.8'>${icon}</text>
+                <text x='${size * 0.75}' y='${size * 0.75}' font-size='${fontSize}' transform='rotate(${rot} ${size * 0.75} ${size * 0.75})' text-anchor='middle' dominant-baseline='central' opacity='0.8'>${icon}</text>
+            </svg>`;
+            const bgUrl = `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
+
+            let bgEl = el.querySelector('.patternize-bg');
+            if (!bgEl) {
+                bgEl = document.createElement('div');
+                bgEl.className = 'patternize-bg';
+                el.appendChild(bgEl);
+                el.classList.add('patternize-parent');
+            }
+
+            bgEl.style.backgroundImage = bgUrl;
+            bgEl.style.backgroundSize = `${size}px ${size}px`;
+            bgEl.style.opacity = opacity;
+            el.style.setProperty('--pattern-size', `${size}px`);
+            el.style.setProperty('--pattern-hover-op', `${Math.min(1, opacity * 2.5)}`);
+        };
+
+        const { createApp, ref, computed, onMounted } = Vue;
+
+        const app = createApp({
+            setup() {
+                const currentPage = ref(0);
+                const totalPages = 3;
+                const walletBalance = ref(0);
+
+                const stripePackages = [
+                    { id: 'p1', amount: 500, priceCents: 499, icon: '🍩' },
+                    { id: 'p2', amount: 1200, priceCents: 999, icon: '💰' },
+                    { id: 'p3', amount: 2500, priceCents: 1999, icon: '💎' },
+                    { id: 'p4', amount: 6500, priceCents: 4999, icon: '👑' }
+                ];
+
+                const catalog = [
+                    { id: 's1', name: 'VIP Crown', icon: '👑', rarity: 'mythic', price: 5000, type: 'Cosmetic', desc: 'Shine brighter than everyone else.' },
+                    { id: 's2', name: 'Speed Potion', icon: '⚡', rarity: 'rare', price: 200, type: 'Boost', desc: 'Move 2x faster for 1 minute.' },
+                    { id: 's3', name: 'Rainbow Trail', icon: '🌈', rarity: 'epic', price: 1500, type: 'Cosmetic', desc: 'Leave a trail of colors.' },
+                    { id: 's4', name: 'Lucky Clover', icon: '🍀', rarity: 'common', price: 100, type: 'Boost', desc: 'Slightly better RNG.' },
+                    { id: 's5', name: 'Golden Ticket', icon: '🎫', rarity: 'legendary', price: 3000, type: 'Rare', desc: 'Access to the secret room.' },
+                    { id: 's6', name: 'Ghost Berry', icon: '🍇', rarity: 'epic', price: 800, type: 'Boost', desc: 'Turn invisible for 30s.' },
+                    { id: 's7', name: 'Cool Shades', icon: '😎', rarity: 'common', price: 150, type: 'Cosmetic', desc: 'Look cool.' },
+                    { id: 's8', name: 'Party Popper', icon: '🎉', rarity: 'common', price: 50, type: 'Cosmetic', desc: 'Celebrate good times.' },
+                    { id: 's9', name: 'Magic Wand', icon: '🪄', rarity: 'epic', price: 2200, type: 'Rare', desc: 'Cast visual spells.' },
+                    { id: 's10', name: 'Dragon Egg', icon: '🐉', rarity: 'mythic', price: 10000, type: 'Rare', desc: 'A mysterious warm egg.' },
+                    { id: 's11', name: 'Disco Ball', icon: '🪩', rarity: 'rare', price: 500, type: 'Cosmetic', desc: 'Start a dance party.' },
+                    { id: 's12', name: 'Love Letter', icon: '💌', rarity: 'common', price: 25, type: 'Cosmetic', desc: 'Send a sweet note.' }
+                ];
+
+                const boosts = computed(() => catalog.filter(i => i.type === 'Boost'));
+                const cosmetics = computed(() => catalog.filter(i => i.type === 'Cosmetic'));
+                const rares = computed(() => catalog.filter(i => i.type === 'Rare' || ['legendary', 'mythic'].includes(i.rarity)));
+
+                const openBook = () => {
+                    if (currentPage.value === 0) {
+                        gsap.to('.notebook', { xPercent: 0, duration: 0.8 });
+                        gsap.to('.page-0', { rotationY: -180, duration: 1.2, ease: 'power2.inOut' });
+                        currentPage.value = 1;
+                        window.parent.postMessage({ type: 'SHOP_SYNC_ACTION', action: 'open', page: 1 }, '*');
+                    }
+                };
+
+                const closeShop = () => {
+                    currentPage.value = 0;
+                    gsap.to('.page-0', { rotationY: 0, duration: 1, ease: 'power2.out' });
+                    for (let i = 1; i < totalPages; i++) {
+                        gsap.to(`.page-${i}`, { rotationY: 0, duration: 1, ease: 'power2.out' });
+                    }
+                    window.parent.postMessage({ type: 'SHOP_SYNC_ACTION', action: 'close' }, '*');
+                };
+
+                const nextPage = () => {
+                    if (currentPage.value === 0) {
+                        openBook();
+                    } else if (currentPage.value < totalPages - 1) {
+                        gsap.to(`.page-${currentPage.value}`, { rotationY: -180, duration: 1.2, ease: 'power2.inOut' });
+                        currentPage.value++;
+                        window.parent.postMessage({ type: 'SHOP_SYNC_ACTION', action: 'page', page: currentPage.value }, '*');
+                    }
+                };
+
+                const prevPage = () => {
+                    if (currentPage.value > 1) {
+                        currentPage.value--;
+                        gsap.to(`.page-${currentPage.value}`, { rotationY: 0, duration: 1.2, ease: 'power2.inOut' });
+                        window.parent.postMessage({ type: 'SHOP_SYNC_ACTION', action: 'page', page: currentPage.value }, '*');
+                    } else if (currentPage.value === 1) {
+                        closeShop();
+                    }
+                };
+
+                const buyDonuts = (pkg) => {
+                    window.parent.postMessage({ type: 'REQUEST_BUY_DONUTS', pkg: JSON.parse(JSON.stringify(pkg)) }, '*');
+                };
+
+                const purchaseItem = (item) => {
+                    window.parent.postMessage({ type: 'REQUEST_BUY_ITEM', item: JSON.parse(JSON.stringify(item)) }, '*');
+                };
+
+                onMounted(() => {
+                    setTimeout(() => {
+                        tippy('.inv-slot', {
+                            theme: 'custom-rarity',
+                            placement: 'top',
+                            allowHTML: true,
+                            arrow: true,
+                            onMount(instance) {
+                                const icon = instance.reference.getAttribute('data-icon') || '✨';
+                                setTimeout(() => {
+                                    const ttHeader = instance.popper.querySelector('.tt-header');
+                                    if (ttHeader && window.updatePattern) {
+                                        window.updatePattern(ttHeader, { value: { icon: icon, rot: 30, opacity: 0.15, size: 50 } });
+                                        ttHeader.classList.add('active');
+                                    }
+                                }, 10);
+                            },
+                            onShow(instance) {
+                                const rarity = instance.reference.getAttribute('data-rarity') || 'common';
+                                const gradients = {
+                                    common: 'linear-gradient(135deg, #2ecc71, #27ae60)',
+                                    rare: 'linear-gradient(135deg, #3498db, #2980b9)',
+                                    epic: 'linear-gradient(135deg, #9b59b6, #8e44ad)',
+                                    legendary: 'linear-gradient(135deg, #f1c40f, #f39c12)',
+                                    mythic: 'linear-gradient(135deg, #e74c3c, #c0392b)'
+                                };
+                                const colors = { common: '#27ae60', rare: '#2980b9', epic: '#8e44ad', legendary: '#f1c40f', mythic: '#c0392b' };
+                                instance.popper.style.setProperty('--rarity-bg', gradients[rarity] || gradients.common);
+                                instance.popper.style.setProperty('--rarity-color', colors[rarity] || colors.common);
+                            },
+                            content(ref) {
+                                const name = ref.getAttribute('data-name');
+                                const desc = ref.getAttribute('data-desc');
+                                const price = ref.getAttribute('data-price');
+                                const icon = ref.getAttribute('data-icon');
+                                const rarity = ref.getAttribute('data-rarity');
+                                return `
+                                    <div class="tt-container patternize-parent">
+                                        <div class="tt-header">
+                                            <div class="tt-icon">${icon}</div>
+                                            <div class="tt-info">
+                                                <div class="tt-name">${name}</div>
+                                                <div class="tt-badge">${rarity}</div>
+                                            </div>
+                                        </div>
+                                        <div class="tt-body">
+                                            <div class="tt-desc">${desc}</div>
+                                            <div class="tt-price">${price} 🍩</div>
+                                        </div>
+                                    </div>
+                                `;
+                            }
+                        });
+                    }, 500);
+
+                    window.addEventListener('message', (e) => {
+                        const data = e.data;
+                        if (!data) return;
+                        if (data.type === 'SYNC_WALLET') walletBalance.value = data.balance;
+                        else if (data.type === 'SHOP_REMOTE_ACTION') {
+                            if (data.action === 'open' && currentPage.value === 0) openBook();
+                            else if (data.action === 'close' && currentPage.value > 0) closeShop();
+                            else if (data.action === 'page') {
+                                while (currentPage.value < data.page) {
+                                    gsap.to(`.page-${currentPage.value}`, { rotationY: -180, duration: 1.2, ease: 'power2.inOut' });
+                                    currentPage.value++;
+                                }
+                                while (currentPage.value > data.page) {
+                                    currentPage.value--;
+                                    gsap.to(`.page-${currentPage.value}`, { rotationY: 0, duration: 1.2, ease: 'power2.inOut' });
+                                }
+                            }
+                        }
+                        else if (data.type === 'NAV_RIGHT') {
+                            nextPage();
+                        }
+                        else if (data.type === 'NAV_LEFT') {
+                            prevPage();
+                        }
+                    });
+
+                    window.parent.postMessage({ type: 'SHOP_READY' }, '*');
+                });
+
+                return { currentPage, openBook, closeShop, nextPage, prevPage, walletBalance, stripePackages, boosts, cosmetics, rares, buyDonuts, purchaseItem };
+            }
+        });
+
+        app.directive('patternize', {
+            mounted(el, binding) { setTimeout(() => window.updatePattern(el, binding), 10); },
+            updated(el, binding) { window.updatePattern(el, binding); }
+        });
+
+        app.mount('#shop-app');
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,3 @@
+can we replace any glassmorphism with pixelization filter! 
+and call it pixellize function, that dynamically turn any element backgorund to an image and apply a pixelization filter to make it look like colored squares, with lil bit of frost that will be disabled on any heavy performance or dragging
+
