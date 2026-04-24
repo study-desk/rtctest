@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>TwoGether Config</title>
+</head>
+
+<body>
+  <script type="application/json" id="book-config">
+    {
+      "bookId": "twogether_main",
+      "title": "TwoGether",
+      "icon": "📔",
+      "rarity": "legendary",
+      "desc": "The main shared notebook.",
+      "cover": {
+        "color": "#8e44ad",
+        "color2": "#9b59b6",
+        "patternContent": "✨",
+        "texture": "leather"
+      },
+      "pages": [
+        { "id": "CAL", "type": "app", "title": "Calendar", "src": "./notes/twogether/pages/calendar.html", "requiresPartner": false, "icon": "📅", "groupId": "default" },
+        { "id": "TOT", "type": "app", "title": "This or That", "src": "./notes/twogether/pages/page3.html", "requiresPartner": true, "icon": "⚖️", "groupId": "default" },
+        { "id": "TTT", "type": "app", "title": "Tic Tac Toe", "src": "./notes/twogether/pages/page4.html", "requiresPartner": true, "icon": "❌", "groupId": "default" },
+        { "id": "GSM", "type": "app", "title": "GuessMe", "src": "./notes/twogether/pages/page6.html", "requiresPartner": true, "icon": "💩", "groupId": "default" },
+        { "id": "Dung", "type": "app", "title": "dung", "src": "./notes/twogether/pages/page7.html", "requiresPartner": true, "icon": "💩", "groupId": "default" },
+        { "id": "SBX", "type": "app", "title": "Sandbox", "src": "./notes/twogether/pages/page5.html", "requiresPartner": false, "icon": "🧪", "groupId": "default", "skipLobby": true },
+        { "id": "STF", "type": "app", "title": "Sticker Factory", "src": "./notes/twogether/pages/sticker_factory.html", "requiresPartner": false, "icon": "💩", "groupId": "default", "skipLobby": true }
+     
+        ]
+    }
+    </script>
+</body>
+
+</html>
