@@ -10901,7 +10901,7 @@
                                     <svg v-if="u.profile?.authMethod === 'google'" class="ml-1 w-2.5 h-2.5 opacity-80 inline-block" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg> 
                                     <span class="role-badge" :style="{ background: donnect.getRoleStyle(u.role) }">{{ u.role || 'beginner' }}</span>
             <span v-if="u.id === donnect.state.user.id && donnect.state.isHost" class="ml-1 px-1.5 rounded-sm text-[7px] font-black text-[#5c4000] bg-gradient-to-r from-[#f1c40f] to-[#f39c12] shadow-[0_1px_2px_rgba(0,0,0,0.3)] tracking-widest leading-none py-0.5" style="text-shadow: 0 1px 1px rgba(255,255,255,0.4);">HOST</span>
-            <span v-if="u.id === donnect.state.user.id" class="text-[10px] text-blue-500 cursor-pointer ml-2 hover:underline" @click.stop="donnect.state.editProfile()">[Edit]</span>
+            <span v-if="u.id === donnect.state.user.id" class="text-[10px] text-red-500 cursor-pointer ml-2 hover:underline" @click.stop="donnect.state.editProfile()">[Logout]</span>
                                     <span v-if="u.id === donnect.state.user.id && donnect.state.user.profile?.partner && focusedUser === u.id" class="cursor-pointer ml-2 text-base transition-transform hover:scale-110" @click.stop="donnect.state.stubbornBreakup()" title="Breakup">💔</span>
                                 </div>
                                 <div v-if="u.profile?.bio" class="text-[9px] font-bold" style="opacity: 0.6; color: #2c3e50; font-style: italic;">"{{ u.profile.bio }}"</div>
@@ -11940,7 +11940,10 @@
               // Removed saas-auth-overlay DOM logic. Replaced entirely with internal Modal System.
 
               const editProfile = async (force = false) => {
-                const { error } = await supabase.auth.signOut();
+                if (supabase) await supabase.auth.signOut();
+                localStorage.removeItem('twogether_username');
+                localStorage.removeItem('twogether_profile');
+                localStorage.removeItem('twogether_onboarded');
                 window.location.reload();
               };
               donnect.state.editProfile = editProfile;
@@ -16106,13 +16109,8 @@ How many donuts would you like to give?`,
                 gsap.to("#app", { autoAlpha: 1, duration: 1 });
 
                 setTimeout(async () => {
-                  const isGuest = !user.profile || user.profile.authMethod !== 'google';
-
-                  if (!localStorage.getItem('twogether_onboarded') || user.name.startsWith("Traveler ")) {
-                    await editProfile(true); // Force full onboarding
-                  } else {
-                    await syncPlayerState(); // Load normally for all returning users
-                  }
+                  await syncPlayerState(); // Handles both new users (onboarding) and returning users without reloading
+                  localStorage.setItem('twogether_onboarded', 'true');
 
                   // Process Pairing Logic via Session URL
                   const checkPairURL = async () => {
